@@ -1,7 +1,13 @@
-# Soccer terrain — Web autonome
+# Soccer terrain
 
-Télécharge `index.html` et ouvre-le dans un navigateur. Aucun compte ni installation nécessaires. Les vidéos sont des liens externes en anglais et nécessitent une connexion.
+[Ouvrir le site](https://denis-caissy.github.io/soccer-terrain/). Quatorze exercices illustrés, catégories U8 à U17, filtres par poste et par catégorie, quatre formats et séances chronométrées. La page d’entraînement mémorise seulement les réglages d’âge, de format et de poste. Les vidéos de référence sont des liens externes.
 
-Version statique : neuf exercices, quatre familles, catégories U8 à U17, quatre formats et séances chronométrées. Les choix d’âge et de format sont conservés localement quand le navigateur le permet. Aucun nom de joueur ni renseignement personnel n’est demandé.
+## Mes séances
 
-Hébergement : publier `index.html` à la racine d’un hébergement statique HTTPS, par exemple GitHub Pages (dépôt public distinct sur l’offre gratuite). Aucun build ni serveur applicatif. Les vidéos restent hébergées par leurs auteurs.
+Sur le site HTTPS, ouvre **Mes séances**, puis choisis l’archive ZIP d’Apple Santé ou son fichier `export.xml`. L’import reste en mémoire dans l’onglet et n’est ni expédié, ni enregistré, ni synchronisé. Il est effacé sur demande, en quittant la page ou en la rechargeant. L’archive originale n’est pas modifiée. Seules les séances déclarées et les mesures reconnues à leur niveau sont affichées, avec leurs unités d’origine (ou libellés équivalents). Aucun relevé hors séance, profil médical, trajet GPS ou objectif extrapolé.
+
+Le ZIP prend en charge `export.xml` non compressé ou compressé avec DEFLATE. Pour tout ZIP non compatible, extrais `export.xml` avec Fichiers et importe-le directement. Le lecteur a besoin d’un navigateur récent, accepte au plus 1 Go par fichier et 50 000 séances. Aucune donnée réelle n’est requise pour les tests.
+
+## Déploiement et maintenance
+
+GitHub Pages sert les fichiers statiques depuis la racine de `main`. Déploie `index.html`, `performance.html` et `assets/` ensemble. Si `src/performance-worker.js` change, reconstruis `assets/performance-worker.js` par exemple avec Node et `npm install --no-save --package-lock=false saxes@6.0.0 xmlchars@2.2.0 esbuild@0.25.12`, puis `npx esbuild src/performance-worker.js --bundle --minify --target=es2022 --outfile=assets/performance-worker.js`. Les licences des dépendances embarquées sont dans `assets/performance-licenses.txt`.
