@@ -11,3 +11,5 @@ Le ZIP prend en charge `export.xml` non compressé ou compressé avec DEFLATE. P
 ## Déploiement et maintenance
 
 GitHub Pages sert les fichiers statiques depuis la racine de `main`. Déploie `index.html`, `performance.html` et `assets/` ensemble. Si `src/performance-worker.js` change, reconstruis `assets/performance-worker.js` par exemple avec Node et `npm install --no-save --package-lock=false saxes@6.0.0 xmlchars@2.2.0 esbuild@0.25.12`, puis `npx esbuild src/performance-worker.js --bundle --minify --target=es2022 --outfile=assets/performance-worker.js`. Les licences des dépendances embarquées sont dans `assets/performance-licenses.txt`.
+
+Les surnoms sont enregistrés uniquement dans le navigateur; les mesures importées ne sont conservées qu’en mémoire dans l’onglet Mes séances. L’attribution de chaque fichier est manuelle. Le graphique affiche séparément les vitesses moyenne et maximale des séances de course qui contiennent une statistique de vitesse datée, convertie en km/h quand l’unité est reconnue.
