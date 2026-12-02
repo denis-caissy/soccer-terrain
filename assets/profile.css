@@ -1,0 +1,19 @@
+.roster{margin-top:14px}
+.profile-list{list-style:none;padding:0;margin:10px 0;display:grid;gap:8px}
+.profile-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px;background:#2A2226;border:1px solid #8e777e;border-radius:12px}
+.profile-avatar{flex:none;width:52px;height:52px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#ED344C,#7A0E22);color:#fff;font-size:22px;font-weight:900;border:2px solid #FFDB8C;overflow:hidden}
+.profile-avatar img{width:100%;height:100%;object-fit:cover;display:block}
+.profile-id{display:grid;gap:1px;min-width:140px;flex:1}
+.profile-id small{color:var(--muted);font-size:12px}
+.profile-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.profile-actions button,.profile-actions label.photo-btn{min-height:44px;display:inline-flex;align-items:center;padding:8px 12px;border-radius:12px;font-weight:700;font-size:14px;cursor:pointer}
+.profile-actions label.photo-btn{border:1px solid #8e777e;background:#23191d;color:inherit}
+.profile-actions input[type=file]{display:none}
+.roster label{display:grid;gap:4px}
+.roster input,.roster select{font:inherit;color:inherit;background:#23191d;border:1px solid #b69aa4;border-radius:8px;padding:9px;width:100%;min-width:0}
+.roster form{display:grid;gap:7px;margin-top:8px}
+.roster .hint{margin:5px 0}
+.roster .secondary{justify-self:start}
+.roster input:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.hint{color:var(--muted);font-size:.9rem}
+.roster button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 12px;border-radius:12px;border:1px solid #b29ba2;background:#3d2931;color:var(--text);font-weight:700;font-size:14px;cursor:pointer}
