@@ -4,27 +4,39 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Match · Soccer Haute-Saint-Charles</title>
-  <link rel="stylesheet" href="assets/match.css">
+  <link rel="stylesheet" href="assets/match.css?v=terrain-2">
   <script src="assets/players.js" defer></script>
-  <script src="assets/match.js" defer></script>
+  <script src="assets/match.js?v=terrain-2" defer></script>
 </head>
 <body>
 <main>
   <nav aria-label="Menu"><a href="./">Entraînement</a><a href="profile.html">Profil</a><span aria-current="page">Match</span></nav>
-  <h1>Match</h1>
   <form id="match-form">
     <div class="scoreboard">
-      <label for="opponent">Équipe adverse</label>
-      <input id="opponent" required maxlength="80">
-      <div class="scores">
-        <label>Haute-Saint-Charles<input id="home-score" aria-label="Buts · Haute-Saint-Charles" type="number" inputmode="numeric" min="0" max="99" step="1" required></label>
-        <span aria-hidden="true">–</span>
-        <label><span id="opponent-score-label">Adversaire</span><input id="away-score" aria-label="Buts · Équipe adverse" type="number" inputmode="numeric" min="0" max="99" step="1" required></label>
+      <div class="board-header">
+        <label>Équipe adverse<input id="opponent" required maxlength="80" autocomplete="off"></label>
+        <div class="match-clock" aria-label="Chronomètre du match">
+          <span id="match-clock" role="timer" aria-label="Temps écoulé">00:00</span>
+          <button id="clock-toggle" type="button">Démarrer</button>
+          <button id="clock-reset" type="button" aria-label="Remettre le chrono à zéro" title="Remettre le chrono à zéro" disabled>↻</button>
+        </div>
+      </div>
+      <input type="hidden" id="home-score" value="0">
+      <input type="hidden" id="away-score" value="0">
+      <div class="match-teams">
+        <div class="match-team">
+          <button id="home-add" class="match-add" type="button" aria-label="Ajouter un but à Haute-Saint-Charles : 0"><span>Haute-Saint-Charles</span><strong>0</strong><span>+ 1 but</span></button>
+          <button id="home-remove" class="match-remove" type="button" aria-label="Retirer un but à Haute-Saint-Charles" disabled>− 1</button>
+        </div>
+        <div class="match-team away-team">
+          <button id="away-add" class="match-add" type="button" aria-label="Ajouter un but à Adversaire : 0"><span id="opponent-score-label">Adversaire</span><strong>0</strong><span>+ 1 but</span></button>
+          <button id="away-remove" class="match-remove" type="button" aria-label="Retirer un but à Adversaire" disabled>− 1</button>
+        </div>
       </div>
     </div>
     <datalist id="match-roster"></datalist>
-    <div class="goals" id="home-goals" hidden><h2>Haute-Saint-Charles</h2><div class="rows"></div></div>
-    <div class="goals" id="away-goals" hidden><h2>Adversaire</h2><div class="rows"></div></div>
+    <details class="goals" id="home-goals" hidden><summary>Buteurs et passeurs · Haute-Saint-Charles</summary><div class="rows"></div></details>
+    <details class="goals" id="away-goals" hidden><summary>Buteurs et passeurs · Adversaire</summary><div class="rows"></div></details>
     <p id="match-error" role="alert"></p>
     <div class="controls"><button id="save-match" type="submit">Enregistrer le match</button><button id="cancel-edit" type="button" hidden>Annuler</button></div>
     <p id="match-status" role="status"></p>
