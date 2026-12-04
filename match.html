@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr-CA">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Match · Soccer Haute-Saint-Charles</title>
+  <link rel="stylesheet" href="assets/match.css">
+  <script src="assets/players.js" defer></script>
+  <script src="assets/match.js" defer></script>
+</head>
+<body>
+<main>
+  <nav aria-label="Menu"><a href="./">Entraînement</a><a href="profile.html">Profil</a><span aria-current="page">Match</span></nav>
+  <h1>Match</h1>
+  <form id="match-form">
+    <div class="scoreboard">
+      <label for="opponent">Équipe adverse</label>
+      <input id="opponent" required maxlength="80">
+      <div class="scores">
+        <label>Haute-Saint-Charles<input id="home-score" aria-label="Buts · Haute-Saint-Charles" type="number" inputmode="numeric" min="0" max="99" step="1" required></label>
+        <span aria-hidden="true">–</span>
+        <label><span id="opponent-score-label">Adversaire</span><input id="away-score" aria-label="Buts · Équipe adverse" type="number" inputmode="numeric" min="0" max="99" step="1" required></label>
+      </div>
+    </div>
+    <datalist id="match-roster"></datalist>
+    <div class="goals" id="home-goals" hidden><h2>Haute-Saint-Charles</h2><div class="rows"></div></div>
+    <div class="goals" id="away-goals" hidden><h2>Adversaire</h2><div class="rows"></div></div>
+    <p id="match-error" role="alert"></p>
+    <div class="controls"><button id="save-match" type="submit">Enregistrer le match</button><button id="cancel-edit" type="button" hidden>Annuler</button></div>
+    <p id="match-status" role="status"></p>
+  </form>
+  <section id="history" hidden><h2>Matchs enregistrés</h2><div id="matches"></div></section>
+  <noscript>Active JavaScript pour saisir un match.</noscript>
+</main>
+</body>
+</html>
