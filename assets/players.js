@@ -13,5 +13,6 @@ window.SoccerPlayers=(()=>{
  function remove(id){update(profiles().filter(p=>p.id!==id));select(participants());}
  function setPhoto(id,url){const list=profiles();const idx=list.findIndex(p=>p.id===id);if(idx<0)return {error:'Profil introuvable.'};if(url!==null&&(typeof url!=='string'||url.indexOf('data:image/')!==0||url.length>=120000))return {error:'Photo trop lourde. Choisis une image plus petite.'};const next=list.map(p=>p.id===id?{id:p.id,name:p.name,photoUrl:url||undefined}:p);update(next);return {profile:next[idx]}; }
  function setCutout(id,url){const list=profiles();const idx=list.findIndex(p=>p.id===id);if(idx<0)return {error:'Profil introuvable.'};if(url!==null&&(typeof url!=='string'||url.indexOf('data:image/')!==0||url.length>=600000))return {error:'Détourage trop lourd.'};const next=list.map(p=>p.id===id?(url?{id:p.id,name:p.name,photoUrl:p.photoUrl,photoCutoutUrl:url}:(()=>{const q={id:p.id,name:p.name};if(p.photoUrl)q.photoUrl=p.photoUrl;return q})()):p);update(next);return {profile:next[idx]}; }
- return {profiles,participants,select,add,remove,setPhoto,setCutout};
+ function activeProfile(list, picks, slots){return list.find(p=>p.id===picks[0])??list.find(p=>slots!==2||p.id!==picks[1])??list[0];}
+ return {profiles,participants,select,add,remove,setPhoto,setCutout,activeProfile};
 })();
