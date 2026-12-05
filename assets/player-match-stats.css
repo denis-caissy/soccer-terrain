@@ -1,0 +1,6 @@
+.player-match-stats{width:100%;min-width:0;border:1px solid #8c536577;border-radius:12px;padding:10px;background:#24171d;color:#fff8fa;margin:0 0 8px;overflow-wrap:anywhere}
+.profile-row .player-match-stats{flex:1 0 100%;margin:0}.player-match-stats h3{font-size:16px;margin:0 0 6px;color:#fff8fa}
+.player-match-totals{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}.player-match-totals>div{display:grid;align-content:start;text-align:center;background:#38222b;border-radius:8px;padding:6px 3px}
+.player-match-stats .player-match-totals strong{font-size:20px;line-height:1.2;color:#ffdb8c;font-variant-numeric:tabular-nums}.player-match-stats .player-match-totals span{font-size:12px;color:#fff0f3}
+.player-match-stats summary{cursor:pointer;min-height:44px;align-content:center;font-size:14px;font-weight:750}.player-match-stats summary:focus-visible{outline:3px solid #ffdb8c;outline-offset:2px}
+.player-match-rows>div{display:grid;gap:2px;padding:6px 0;border-top:1px solid #8c536577}.player-match-stats .player-match-rows strong,.player-match-stats .player-match-rows span,.player-match-stats p{font-size:13px;color:#ffe9ec}.player-match-stats p{margin:6px 0 0}
