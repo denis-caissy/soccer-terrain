@@ -9,9 +9,8 @@ window.SoccerPlayerMatchStats = (() => {
       return Array.isArray(matches) ? matches : null;
     } catch { return null; }
   };
-  const html = (name, matches) => {
-    const start = `<section class="player-match-stats" aria-label="Statistiques de match de ${escape(name)}"><h3>Matchs</h3>`;
-    if (!matches) return start + '<p>Historique des matchs indisponible.</p></section>';
+  const summarize = (name, matches) => {
+    if (!matches) return null;
     const player = nameKey(name);
     let goals = 0, assists = 0;
     const rows = [];
@@ -26,7 +25,12 @@ window.SoccerPlayerMatchStats = (() => {
       goals += scored; assists += assisted;
       rows.push(`<div><strong>c. ${escape(match.opponent)} · ${match.homeGoals.length}–${match.awayGoals.length}</strong><span>${scored} ${scored === 1 ? 'but' : 'buts'} · ${assisted} ${assisted === 1 ? 'passe décisive' : 'passes décisives'}</span></div>`);
     }
-    return start + `<div class="player-match-totals"><div><strong>${goals}</strong><span>Buts</span></div><div><strong>${assists}</strong><span>Passes décisives</span></div><div><strong>${goals + assists}</strong><span title="Buts + passes décisives">Points</span></div></div>` + (rows.length ? `<details><summary>Par match</summary><div class="player-match-rows">${rows.join('')}</div></details>` : '<p>Aucun but ni passe décisive enregistré à ce nom.</p>') + '</section>';
+    return {goals, assists, rows};
   };
-  return {read, html};
+  const portrait = (name, stats) => {
+    const cells = [[stats?.goals, 'Buts'], [stats?.assists, 'Passes décisives'], [stats ? stats.goals + stats.assists : undefined, 'Points']];
+    return `<div class="player-match-overlay player-match-totals" role="group" aria-label="Statistiques de match de ${escape(name)}" data-wabi-block="Statistiques de match sur le portrait">${cells.map(([value, label]) => `<div><strong>${value ?? '—'}</strong><span>${label}</span></div>`).join('')}</div>`;
+  };
+  const details = (name, stats) => `<section class="player-match-stats match-detail-only" aria-label="Détail des matchs de ${escape(name)}">${!stats ? '<p>Historique des matchs indisponible.</p>' : stats.rows.length ? `<details><summary>Par match</summary><div class="player-match-rows">${stats.rows.join('')}</div></details>` : '<p>Aucun but ni passe décisive enregistré à ce nom.</p>'}</section>`;
+  return {read, summarize, portrait, details};
 })();
