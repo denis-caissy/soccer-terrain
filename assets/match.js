@@ -63,24 +63,66 @@
     }
   }
   const clock = el('match-clock'), toggleClock = el('clock-toggle'), resetClock = el('clock-reset');
-  let elapsed = 0, started = null, interval = null;
-  const renderClock = () => {
-    const sec = Math.floor((elapsed + (started === null ? 0 : Math.max(0, Date.now() - started))) / 1000);
-    clock.textContent = `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
+  const mode = el('clock-mode'), stage = el('clock-phase'), detail = el('clock-format-detail'), custom = el('clock-custom');
+  const countInput = el('clock-count'), periodInput = el('clock-period'), breakInput = el('clock-break');
+  const limit = (value, low, high) => Math.min(high, Math.max(low, Math.trunc(Number(value)) || low));
+  const timeText = sec => `${String(Math.floor(sec / 60)).padStart(2,'0')}:${String(sec % 60).padStart(2,'0')}`;
+  const changeText = (node, text) => { if (node.textContent !== text) node.textContent = text; };
+  let phases, index, elapsed, started, interval, used, finished;
+  const stop = () => { clearInterval(interval); interval = null; started = null; };
+  const build = () => {
+    if (mode.value === 'free') return [{label:'Chrono libre', seconds:null}];
+    const count = mode.value === 'summer' ? 3 : mode.value === 'tournament' ? 2 : limit(countInput.value,1,4);
+    const minutes = mode.value === 'custom' ? limit(periodInput.value,1,90) : 20;
+    const pause = mode.value === 'summer' ? 3 : limit(breakInput.value,0,30);
+    const list = [];
+    for (let i=1; i<=count; i++) {
+      list.push({label:`Période ${i}/${count}`, seconds:minutes*60});
+      if (i===count) break;
+      if (mode.value==='tournament') list.push({label:'Mi-temps · durée libre', seconds:null, manual:true});
+      else if (pause>0) list.push({label:`Pause ${i}/${count-1}`, seconds:pause*60});
+    }
+    return list;
   };
-  const updateClockControls = () => {
-    toggleClock.textContent = started !== null ? 'Pause' : elapsed ? 'Reprendre' : 'Démarrer';
-    resetClock.disabled = started === null && !elapsed;
-    renderClock();
+  const ceiling = phase => phase.seconds===null ? Infinity : phase.seconds*1000;
+  const drawClock = (time = Date.now()) => {
+    const phase = phases[index], cap = ceiling(phase), next = phases[index+1];
+    const ms = Math.min(cap, elapsed + (started===null ? 0 : Math.max(0,time-started)));
+    const done = ms >= cap;
+    if (done && started!==null) { elapsed=cap; stop(); }
+    changeText(clock, phase.manual ? '—' : timeText(phase.seconds===null ? Math.floor(ms/1000) : Math.ceil((cap-ms)/1000)));
+    clock.setAttribute('aria-label', phase.seconds===null ? 'Temps écoulé' : 'Temps restant');
+    changeText(stage, finished ? 'Fin du match' : phase.label + (done ? ' · terminée' : ''));
+    changeText(toggleClock, finished ? 'Terminé' : done && !next ? 'Terminer le chrono' : phase.manual ? 'Lancer la période 2' : done
+      ? next.manual ? 'Passer à la mi-temps' : next.label.startsWith('Pause') ? 'Lancer la pause' : 'Lancer la période suivante'
+      : started!==null ? 'Suspendre' : elapsed ? 'Reprendre' : 'Démarrer');
+    toggleClock.disabled=finished; resetClock.disabled=!used; mode.disabled=used;
+    custom.hidden=mode.value!=='custom'||used;
+    for (const field of [countInput,periodInput,breakInput]) field.disabled=custom.hidden;
+    changeText(detail, mode.value==='summer' ? '3 × 20 min · 2 pauses de 3 min' : mode.value==='tournament' ? '2 × 20 min · mi-temps manuelle' : mode.value==='custom' && used ? `${countInput.value} × ${limit(periodInput.value,1,90)} min · pause ${limit(breakInput.value,0,30)} min` : '');
   };
-  const clearClock = () => { clearInterval(interval); interval = null; started = null; elapsed = 0; updateClockControls(); };
+  const clearClock = () => { stop(); index=0; elapsed=0; used=false; finished=false; phases=build(); drawClock(); };
+  const start = time => { started=time; interval=setInterval(drawClock,200); };
   toggleClock.addEventListener('click', () => {
-    if (started === null) { started = Date.now(); interval = setInterval(renderClock, 200); }
-    else { elapsed += Math.max(0, Date.now() - started); started = null; clearInterval(interval); interval = null; }
-    updateClockControls();
+    const time = Date.now(); drawClock(time);
+    if (finished) return;
+    const phase = phases[index];
+    used=true;
+    if (phase.manual||elapsed>=ceiling(phase)) {
+      if (index===phases.length-1) finished=true;
+      else { elapsed=0; index++; if (!phases[index].manual) start(time); }
+    } else if (started===null) start(time);
+    else { elapsed+=Math.max(0,time-started); stop(); }
+    drawClock(time);
   });
+  custom.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.type === 'number') { e.preventDefault(); e.target.blur(); } });
+  mode.addEventListener('change', clearClock);
+  for (const field of [countInput,periodInput,breakInput]) field.addEventListener('input', () => { if (!used) clearClock(); });
+  periodInput.addEventListener('blur', () => { periodInput.value=String(limit(periodInput.value,1,90)); });
+  breakInput.addEventListener('blur', () => { breakInput.value=String(limit(breakInput.value,0,30)); });
   resetClock.addEventListener('click', clearClock);
-  document.addEventListener('visibilitychange', renderClock);
+  document.addEventListener('visibilitychange', () => drawClock());
+  clearClock();
   const collect = (section, n) => Array.from(section.querySelector('.rows').children).slice(0,n).map(row => ({scorer: row.querySelector('[name=scorer]').value.trim(), assist: row.querySelector('[name=assist]').value.trim()}));
   const loadRows = (section, goals) => {
     section.querySelector('.rows').replaceChildren();
