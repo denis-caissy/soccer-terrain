@@ -4,23 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Match · Soccer Haute-Saint-Charles</title>
-  <link rel="stylesheet" href="assets/match.css?v=u12-1">
-  <script src="assets/players.js" defer></script>
-  <script src="assets/match.js?v=hsc-only-1" defer></script>
+  <link rel="stylesheet" href="assets/match.css?v=ten1">
+  <link rel="stylesheet" href="assets/player-match-stats.css?v=ten1">
+  <script src="assets/players.js?v=ten1" defer></script>
+  <script src="assets/player-match-stats.js?v=ten1" defer></script>
+  <script src="assets/match.js?v=ten1" defer></script>
 </head>
 <body>
 <main>
-  <nav aria-label="Menu"><a href="./">Entraînement</a><a href="profile.html">Profil</a><span aria-current="page">Match</span></nav>
+  <nav aria-label="Menu"><a href="./">Entraînement</a><a href="profile.html">Profil</a><span aria-current="page">Match</span><button id="sideline-toggle" type="button" aria-pressed="false">Bord de terrain</button></nav>
   <form id="match-form">
     <div class="scoreboard">
       <div class="board-header">
         <label>Équipe adverse<input id="opponent" required maxlength="80" autocomplete="off"></label>
         <div class="match-clock match-period-clock" aria-label="Chronomètre du match">
-          <div id="clock-phase" class="match-period-line" role="status">Période 1/3</div>
+          <div class="match-period-line" role="status"><span id="clock-phase">Période 1/3</span><strong id="clock-signal" class="match-clock-signal"></strong></div>
           <div class="match-period-buttons">
             <span id="match-clock" role="timer" aria-label="Temps restant">20:00</span>
             <button id="clock-toggle" type="button">Démarrer</button>
             <button id="clock-reset" type="button" aria-label="Réinitialiser le chrono" title="Réinitialiser le chrono" disabled>↻</button>
+            <button id="clock-auto" type="button" aria-pressed="true">Auto : oui</button>
+            <button id="clock-sound" type="button" aria-pressed="true">🔊 oui</button>
           </div>
           <label class="match-format">Format du match<select id="clock-mode">
             <option value="summer">Ligue ARSQ · été 2026 (U11/U12)</option>
@@ -28,7 +32,7 @@
             <option value="custom">Personnalisé</option>
             <option value="free">Chrono libre</option>
           </select></label>
-          <span id="clock-format-detail" class="match-format-detail">3 × 20 min · 2 pauses de 3 min</span>
+          <span id="clock-format-detail" class="match-format-detail">3 × 20 min · 2 pauses de 3 min · enchaînement auto</span>
           <div id="clock-custom" class="match-clock-custom" hidden>
             <label>Périodes<select id="clock-count"><option>1</option><option>2</option><option selected>3</option><option>4</option></select></label>
             <label>Jeu (min)<input id="clock-period" type="number" min="1" max="90" value="20" disabled></label>
@@ -41,20 +45,46 @@
       <div class="match-teams">
         <div class="match-team">
           <button id="home-add" class="match-add" type="button" aria-label="Ajouter un but à Haute-Saint-Charles : 0"><span>Haute-Saint-Charles</span><strong>0</strong><span>+ 1 but</span></button>
-          <button id="home-remove" class="match-remove" type="button" aria-label="Retirer un but à Haute-Saint-Charles" disabled>− 1</button>
+          <div class="match-team-actions">
+            <button id="home-undo" class="match-undo" type="button" aria-label="Annuler le dernier but de Haute-Saint-Charles" disabled>↩ Annuler le dernier but</button>
+            <button id="home-remove" class="match-remove" type="button" aria-label="Retirer un but à Haute-Saint-Charles" disabled>− 1</button>
+          </div>
         </div>
         <div class="match-team away-team">
           <button id="away-add" class="match-add" type="button" aria-label="Ajouter un but à Adversaire : 0"><span id="opponent-score-label">Adversaire</span><strong>0</strong><span>+ 1 but</span></button>
-          <button id="away-remove" class="match-remove" type="button" aria-label="Retirer un but à Adversaire" disabled>− 1</button>
+          <div class="match-team-actions">
+            <button id="away-undo" class="match-undo" type="button" aria-label="Annuler le dernier but de l’adversaire" disabled>↩ Annuler le dernier but</button>
+            <button id="away-remove" class="match-remove" type="button" aria-label="Retirer un but à Adversaire" disabled>− 1</button>
+          </div>
         </div>
       </div>
+      <label class="match-date">Date du match<input id="match-date" type="date"></label>
     </div>
+    <section class="match-attendance" aria-label="Présences avant le match">
+      <h2>Présences avant le match</h2>
+      <div id="attendance-rows" class="attendance-grid"></div>
+      <p id="attendance-empty" hidden>Ajoute les joueurs dans <a href="profile.html">Profil</a> pour noter les présences.</p>
+    </section>
     <datalist id="match-roster"></datalist>
-    <details class="goals" id="home-goals" hidden><summary>Buteurs et passeurs · Haute-Saint-Charles</summary><div class="rows"></div></details>
+    <details class="goals" id="home-goals" hidden><summary>Buteurs et passeurs · Haute-Saint-Charles</summary>
+      <div class="goal-picker-head"><span>Choisir par photo :</span><div class="picker-tabs" role="group" aria-label="Choisir le buteur ou le passeur"><button id="picker-scorer" type="button" aria-pressed="true">Buteur</button><button id="picker-assist" type="button" aria-pressed="false">Passeur</button></div></div>
+      <div class="rows"></div>
+    </details>
     <p id="match-error" role="alert"></p>
-    <div class="controls"><button id="save-match" type="submit">Enregistrer le match</button><button id="cancel-edit" type="button" hidden>Annuler</button></div>
+    <div class="controls"><button id="save-match" type="submit">Enregistrer le match</button><button id="sheet-current" type="button">Image de la feuille</button><button id="cancel-edit" type="button" hidden>Annuler</button></div>
     <p id="match-status" role="status"></p>
   </form>
+  <section id="leaderboard" class="team-leaderboard" aria-label="Classement des buteurs et passeurs">
+    <div class="leaderboard-head"><h2>Classement HSC</h2><div class="leaderboard-tabs" role="group" aria-label="Tri du classement"><button type="button" data-lb="points" aria-pressed="true">Points</button><button type="button" data-lb="goals" aria-pressed="false">Buteurs</button><button type="button" data-lb="assists" aria-pressed="false">Passeurs</button></div></div>
+    <div id="leaderboard-body"></div>
+  </section>
+  <section id="sync" class="match-sync" aria-label="Synchronisation app et site public">
+    <h2>Synchroniser joueurs et matchs</h2>
+    <p>Exporte ce JSON depuis le site public ou l’app Wabi, puis importe-le de l’autre côté. Les joueurs sont retrouvés par nom et les matchs par identifiant.</p>
+    <div class="sync-actions"><button id="sync-export" type="button">Exporter la synchronisation</button><button id="sync-import" type="button">Importer le JSON collé</button></div>
+    <label>JSON de synchronisation<textarea id="sync-text" rows="8" spellcheck="false" placeholder="Colle ici un JSON soccer-hsc-sync-v1 exporté depuis l’app Wabi…"></textarea></label>
+    <p id="sync-status" role="status"></p>
+  </section>
   <section id="history" hidden><h2>Matchs enregistrés</h2><div id="matches"></div></section>
   <noscript>Active JavaScript pour saisir un match.</noscript>
 </main>
