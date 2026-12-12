@@ -417,25 +417,30 @@
     ctx.fillStyle = '#B71935'; ctx.fillRect(0, 0, 1080, 18);
     ctx.fillStyle = '#FFDB8C'; ctx.font = '800 34px system-ui, sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('SOCCER HAUTE-SAINT-CHARLES', 540, 90);
-    ctx.fillStyle = '#FFFFFF'; ctx.font = '900 64px system-ui, sans-serif';
-    ctx.fillText(`${team} ${match.homeGoals.length} — ${match.awayGoals.length} ${match.opponent}`.slice(0, 52), 540, 190);
+    ctx.fillStyle = '#FFFFFF';
+    const sheetTitle = `${team} ${match.homeGoals.length} — ${match.awayGoals.length} ${match.opponent}`.slice(0, 52);
+    let sheetTitleSize = 64;
+    ctx.font = `900 ${sheetTitleSize}px system-ui, sans-serif`;
+    while (ctx.measureText(sheetTitle).width > 980 && sheetTitleSize > 30) { sheetTitleSize -= 4; ctx.font = `900 ${sheetTitleSize}px system-ui, sans-serif`; }
+    ctx.fillText(sheetTitle, 540, 190);
     ctx.font = '600 34px system-ui, sans-serif'; ctx.fillStyle = '#FFE9EC';
     ctx.fillText(fmtDate(match.date) || 'Feuille de match', 540, 250);
     ctx.textAlign = 'left';
+    const wrapLeft = (text, x, startY, maxW, lineH) => { let yy = startY; let line = ''; for (const word of String(text).split(' ')) { const trial = line ? `${line} ${word}` : word; if (line && ctx.measureText(trial).width > maxW) { ctx.fillText(line, x, yy); yy += lineH; line = word; } else { line = trial; } } if (line) ctx.fillText(line, x, yy); return yy + lineH; };
     ctx.fillStyle = '#FFDB8C'; ctx.font = '800 40px system-ui, sans-serif';
     ctx.fillText('Buteurs et passeurs HSC', 80, 340);
     ctx.font = '600 36px system-ui, sans-serif'; ctx.fillStyle = '#FFFFFF';
     let y = 405;
-    if (!match.homeGoals.length) { ctx.fillText('Aucun but HSC enregistré.', 80, y); y += 56; }
+    if (!match.homeGoals.length) { y = wrapLeft('Aucun but HSC enregistré.', 80, y, 920, 56); }
     match.homeGoals.forEach((goal, i) => {
       const line = `${i + 1}. ${goal.scorer || 'Buteur non indiqué'}${goal.assist ? `  ·  Passe : ${goal.assist}` : ''}`;
-      ctx.fillText(line.slice(0, 58), 80, y); y += 56;
+      y = wrapLeft(line, 80, y, 920, 56);
     });
     y += 36;
     ctx.fillStyle = '#FFDB8C'; ctx.font = '800 40px system-ui, sans-serif'; ctx.fillText('Présences', 80, y); y += 58;
     ctx.font = '600 34px system-ui, sans-serif'; ctx.fillStyle = '#FFFFFF';
-    ctx.fillText(`Présents : ${presentNames.length ? presentNames.join(', ') : '—'}`, 80, y); y += 52;
-    ctx.fillText(`Absents : ${absentNames.length ? absentNames.join(', ') : '—'}`, 80, y);
+    y = wrapLeft(`Présents : ${presentNames.length ? presentNames.join(', ') : '—'}`, 80, y, 920, 52);
+    wrapLeft(`Absents : ${absentNames.length ? absentNames.join(', ') : '—'}`, 80, y, 920, 52);
     canvas.toBlob(blob => {
       if (!blob) return;
       const url = URL.createObjectURL(blob);
