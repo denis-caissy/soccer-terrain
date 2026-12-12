@@ -418,19 +418,32 @@
     ctx.fillStyle = '#FFDB8C'; ctx.font = '800 34px system-ui, sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('SOCCER HAUTE-SAINT-CHARLES', 540, 90);
     ctx.fillStyle = '#FFFFFF';
-    const sheetTitle = `${team} ${match.homeGoals.length} — ${match.awayGoals.length} ${match.opponent}`.slice(0, 52);
-    let sheetTitleSize = 64;
-    ctx.font = `900 ${sheetTitleSize}px system-ui, sans-serif`;
-    while (ctx.measureText(sheetTitle).width > 980 && sheetTitleSize > 30) { sheetTitleSize -= 4; ctx.font = `900 ${sheetTitleSize}px system-ui, sans-serif`; }
-    ctx.fillText(sheetTitle, 540, 190);
+    const sheetTitle = `${team} ${match.homeGoals.length} — ${match.awayGoals.length} ${match.opponent}`;
+    ctx.font = '900 58px system-ui, sans-serif';
+    const titleLines = [];
+    let titleLine = '';
+    for (const rawWord of sheetTitle.split(' ')) {
+      let word = rawWord;
+      while (word) {
+        const trial = titleLine ? `${titleLine} ${word}` : word;
+        if (ctx.measureText(trial).width <= 980) { titleLine = trial; word = ''; }
+        else if (titleLine) { titleLines.push(titleLine); titleLine = ''; }
+        else { let cut = 1; while (cut < word.length && ctx.measureText(word.slice(0, cut + 1)).width <= 980) cut++; titleLines.push(word.slice(0, cut)); word = word.slice(cut); }
+      }
+    }
+    if (titleLine) titleLines.push(titleLine);
+    let titleY = 175;
+    titleLines.forEach(line => { ctx.fillText(line, 540, titleY); titleY += 68; });
+    const dateY = titleY - 68 + 56;
     ctx.font = '600 34px system-ui, sans-serif'; ctx.fillStyle = '#FFE9EC';
-    ctx.fillText(fmtDate(match.date) || 'Feuille de match', 540, 250);
+    ctx.fillText(fmtDate(match.date) || 'Feuille de match', 540, dateY);
     ctx.textAlign = 'left';
     const wrapLeft = (text, x, startY, maxW, lineH) => { let yy = startY; let line = ''; for (const word of String(text).split(' ')) { const trial = line ? `${line} ${word}` : word; if (line && ctx.measureText(trial).width > maxW) { ctx.fillText(line, x, yy); yy += lineH; line = word; } else { line = trial; } } if (line) ctx.fillText(line, x, yy); return yy + lineH; };
+    const scorersY = dateY + 90;
     ctx.fillStyle = '#FFDB8C'; ctx.font = '800 40px system-ui, sans-serif';
-    ctx.fillText('Buteurs et passeurs HSC', 80, 340);
+    ctx.fillText('Buteurs et passeurs HSC', 80, scorersY);
     ctx.font = '600 36px system-ui, sans-serif'; ctx.fillStyle = '#FFFFFF';
-    let y = 405;
+    let y = scorersY + 65;
     if (!match.homeGoals.length) { y = wrapLeft('Aucun but HSC enregistré.', 80, y, 920, 56); }
     match.homeGoals.forEach((goal, i) => {
       const line = `${i + 1}. ${goal.scorer || 'Buteur non indiqué'}${goal.assist ? `  ·  Passe : ${goal.assist}` : ''}`;
