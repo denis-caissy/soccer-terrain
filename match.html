@@ -7,6 +7,7 @@
   <link rel="stylesheet" href="assets/match.css?v=lot3">
   <link rel="stylesheet" href="assets/lot50.css?v=lot50">
   <link rel="stylesheet" href="assets/lot52.css?v=lot52">
+  <link rel="stylesheet" href="assets/category-nav.css?v=refonte">
   <link rel="stylesheet" href="assets/player-match-stats.css?v=stats75">
   <script src="assets/players.js?v=lot52" defer></script>
   <script src="assets/player-match-stats.js?v=lot50" defer></script>
@@ -16,7 +17,7 @@
 </head>
 <body>
 <main>
-  <nav aria-label="Menu"><a href="./">Entraînement</a><a href="profile.html">Profil</a><span aria-current="page">Match</span><button id="sideline-toggle" type="button" aria-pressed="false">Bord de terrain</button></nav>
+  <nav class="category-nav" aria-label="Catégories"><a href="./"><span aria-hidden="true">🏠 </span>Accueil</a><a href="./?cat=entrainement"><span aria-hidden="true">⚽ </span>Entraînement</a><span aria-current="page"><span aria-hidden="true">🏆 </span>Match</span><a href="profile.html"><span aria-hidden="true">👤 </span>Joueurs</a><a href="./?cat=saison"><span aria-hidden="true">📅 </span>Saison</a><button id="sideline-toggle" type="button" aria-pressed="false">Bord de terrain</button></nav>
   <form id="match-form">
     <div class="scoreboard">
       <div class="board-header">
