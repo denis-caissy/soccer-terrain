@@ -1,0 +1,39 @@
+/* Lot 52 — suite des 50 améliorations (miroir site de l'app v52) ; réutilise .lot50-* de lot50.css */
+.lot52-heatrow{display:grid;grid-template-columns:110px 1fr 44px;align-items:center;gap:10px;font-weight:700}
+.lot52-heatbar{display:block;height:14px;min-width:4px;border-radius:999px;background:linear-gradient(90deg,#650d20,#ed344c,#ffdb8c)}
+.lot52-seqbar{display:inline-block;height:10px;min-width:6px;margin-left:6px;vertical-align:middle;border-radius:999px;background:#ed344c}
+.lot52-poster{display:grid;gap:12px}
+.lot52-standings{width:100%;border-collapse:collapse;font-size:.92rem}
+.lot52-standings th,.lot52-standings td{border-bottom:1px solid var(--border,var(--line,#8e777e));padding:7px 6px;text-align:left}
+.lot52-standings td:last-child,.lot52-standings th:last-child{text-align:right}
+.lot52-live-extras{display:grid;gap:10px;margin-top:12px;padding:12px;border:1px solid var(--border,var(--line,#8e777e));border-radius:14px;background:var(--panel,var(--surface,#2a2226))}
+.lot52-live-extras .lot50-chips{align-items:center}
+.lot52-live-extras button{min-height:46px}
+.lot52-live-extras button[aria-pressed="true"]{outline:3px solid var(--gold,var(--focus,#ffdb8c));outline-offset:2px;background:#650d20;color:#fff}
+.lot52-ritual{font-weight:900;font-size:1.1rem;margin:0}
+.match-visual-alert{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;align-content:center;gap:18px;padding:24px;text-align:center;background:#650d20;color:#fff8fa}
+.match-visual-alert[hidden]{display:none!important}
+.match-visual-alert strong{font-size:clamp(2rem,9vw,4.5rem);line-height:1.05;font-weight:950;text-wrap:balance}
+.match-visual-alert button{min-height:56px;padding:12px 28px;border-radius:14px;border:2px solid #fff;background:#fff;color:#650d20;font:inherit;font-weight:900;cursor:pointer}
+.lot52-zone-pitch{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.lot52-zone-pitch .lot52-zone-btn{min-height:44px;padding:8px 12px;border-radius:10px;border:1px solid var(--border,var(--line,#8e777e));background:var(--surface,var(--panel,#2a2226));color:var(--text,#fffafa);font:inherit;font-weight:750;cursor:pointer}
+.lot52-zone-pitch .lot52-zone-btn[aria-pressed="true"]{background:#b71935;border-color:#b71935;color:#fff}
+.goal-type-wrap,.goal-zone-wrap{display:grid;gap:5px;font-weight:700;font-size:.9rem}
+.goal-type-wrap select,.goal-zone-wrap select{min-height:46px;border-radius:10px;border:1px solid var(--border,var(--line,#8e777e));background:var(--panel,var(--surface,#2a2226));color:var(--text,#fffafa);font:inherit;padding:9px 10px}
+.lot52-print-cards{display:none}
+@media print{
+  body{background:#fff!important;color:#111!important}
+  body>*:not(#lot52-home){display:none!important}
+  #lot52-home{display:block!important;color:#111!important}
+  #lot52-home [data-l52-mount="training"],#lot52-home [data-l52-mount="player"]{display:none!important}
+  body:not(.lot52-print-poster) #lot52-home [data-l52-mount="org"]{display:none!important}
+  body.lot52-print-poster #lot52-home [data-l52-mount="org"] .lot50-card:not(:has(.lot52-poster)){display:none!important}
+  body.lot52-print-poster #lot52-home [data-l52-mount="print"]{display:none!important}
+  body.lot52-print-poster .lot50-card{border:0;color:#111!important;background:#fff!important}
+  .lot52-poster{color:#111!important}
+  .lot52-print-cards{display:block!important;color:#111!important}
+  .lot52-print-cards section{border:1px solid #999;border-radius:8px;padding:10px;margin:0 0 10px;break-inside:avoid;display:grid;grid-template-columns:92px 1fr;gap:10px;align-items:center}
+  .lot52-print-cards section img{width:92px;height:92px;object-fit:cover;border-radius:50%}
+  .lot52-print-cards h1{font-size:1.4rem}
+  .lot52-print-cards h2,.lot52-print-cards p{margin:2px 0}
+}

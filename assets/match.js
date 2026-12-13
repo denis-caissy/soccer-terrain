@@ -12,6 +12,7 @@
   const equipmentKey = 'soccer-terrain.equipment.v1';
   const undoKey = 'soccer-terrain.undo.v1';
   const lot50Key = 'soccer-terrain.lot50.v1';
+  const lot52Key = 'soccer-terrain.lot52.v1';
   const el = (id) => document.getElementById(id);
   const form = el('match-form'), opponent = el('opponent'), homeScore = el('home-score'), awayScore = el('away-score');
   const cancel = el('cancel-edit'), save = el('save-match'), status = el('match-status'), error = el('match-error');
@@ -25,6 +26,7 @@
   let sideline = false;
   let guardConfirmed = false;
   let lineup = {}, minutesPlayed = {}, matchEvents = [];
+  let missedChancesLive = 0, momentumLive = '', ritualLeft = 0, ritualTimer = null;
   const validScore = s => /^\d{1,2}$/.test(s);
   const goalCount = e => validScore(e.value) ? Number(e.value) : 0;
   const element = (tag, text) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; return node; };
@@ -34,14 +36,14 @@
   const fmtDate = iso => { if (!iso) return ''; try { return new Date(iso + 'T12:00:00').toLocaleDateString('fr-CA', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return iso; } };
   const cleanIds = v => Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && x))] : [];
   const cleanMinuteValue = v => { const n = Number(v); return v !== '' && v != null && Number.isFinite(n) ? Math.max(0, Math.min(999, Math.round(n))) : undefined; };
-  const cleanGoal = g => { const out = { scorer: typeof g?.scorer === 'string' ? g.scorer : '', assist: typeof g?.assist === 'string' ? g.assist : '' }; const minute = cleanMinuteValue(g?.minute); if (minute !== undefined) out.minute = minute; return out; };
+  const cleanGoal = g => { const out = { scorer: typeof g?.scorer === 'string' ? g.scorer : '', assist: typeof g?.assist === 'string' ? g.assist : '' }; const minute = cleanMinuteValue(g?.minute); if (minute !== undefined) out.minute = minute; if (['pied droit','pied gauche','tête','coup de pied arrêté'].includes(g?.type)) out.type = g.type; if (['gauche','centre','droite'].includes(g?.zone)) out.zone = g.zone; return out; };
   const cleanEvents = v => Array.isArray(v) ? v.filter(e => e && typeof e.id === 'string' && e.id && ['goal','sub','injury','card','note'].includes(e.kind)).map(e => { const out = { id: e.id, kind: e.kind }; const minute = cleanMinuteValue(e.minute); if (minute !== undefined) out.minute = minute; for (const k of ['playerId','playerName','inId','inName','outId','outName','detail']) if (typeof e[k] === 'string' && e[k]) out[k] = e[k]; return out; }) : [];
   const cleanMinutesRecord = v => { const out = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, val] of Object.entries(v)) { const n = cleanMinuteValue(val); if (typeof k === 'string' && k && n !== undefined) out[k] = n; } return out; };
   const cleanStringRecord = v => { const out = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, val] of Object.entries(v)) if (typeof k === 'string' && k && typeof val === 'string' && val) out[k] = val; return out; };
   const cleanNumTs = v => { const n = Number(v); return v !== '' && v != null && Number.isFinite(n) && n > 0 ? Math.round(n) : undefined; };
   const cleanPreparedSubM = v => { if (!v || typeof v !== 'object' || typeof v.inId !== 'string' || !v.inId || typeof v.inName !== 'string' || !v.inName) return undefined; const o = { inId: v.inId, inName: v.inName }; if (typeof v.outId === 'string' && v.outId) o.outId = v.outId; if (typeof v.outName === 'string' && v.outName) o.outName = v.outName; return o; };
   const cleanHighlightsM = v => Array.isArray(v) ? v.filter(h => h && typeof h.id === 'string' && h.id && typeof h.text === 'string' && h.text.trim()).slice(0, 200).map(h => { const o = { id: h.id, text: h.text.trim().slice(0, 300) }; const at = cleanNumTs(h.at); if (at !== undefined) o.at = at; const mn = cleanMinuteValue(h.minute); if (mn !== undefined) o.minute = mn; return o; }) : [];
-  const cleanMatch = m => { const o = { id: m.id, opponent: m.opponent, date: typeof m.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : undefined, homeGoals: Array.isArray(m.homeGoals) ? m.homeGoals.map(cleanGoal) : [], awayGoals: Array.isArray(m.awayGoals) ? m.awayGoals.map(cleanGoal) : [], presentIds: cleanIds(m.presentIds), absentIds: cleanIds(m.absentIds), events: cleanEvents(m.events), minutes: cleanMinutesRecord(m.minutes), lineup: cleanStringRecord(m.lineup) }; if (m.locked) o.locked = true; const la = cleanNumTs(m.lockedAt); if (la !== undefined) o.lockedAt = la; if (typeof m.mission === 'string' && m.mission.trim()) o.mission = m.mission.trim().slice(0, 200); if (typeof m.captainId === 'string' && m.captainId) o.captainId = m.captainId; if (typeof m.pinnedSetPieceId === 'string' && m.pinnedSetPieceId) o.pinnedSetPieceId = m.pinnedSetPieceId; const ps = cleanPreparedSubM(m.preparedSub); if (ps) o.preparedSub = ps; const bt = cleanStringRecord(m.benchTasks); if (Object.keys(bt).length) o.benchTasks = bt; const hm = cleanHighlightsM(m.highlightMoments); if (hm.length) o.highlightMoments = hm; return o; };
+  const cleanMatch = m => { const o = { id: m.id, opponent: m.opponent, date: typeof m.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : undefined, homeGoals: Array.isArray(m.homeGoals) ? m.homeGoals.map(cleanGoal) : [], awayGoals: Array.isArray(m.awayGoals) ? m.awayGoals.map(cleanGoal) : [], presentIds: cleanIds(m.presentIds), absentIds: cleanIds(m.absentIds), events: cleanEvents(m.events), minutes: cleanMinutesRecord(m.minutes), lineup: cleanStringRecord(m.lineup) }; if (m.locked) o.locked = true; const la = cleanNumTs(m.lockedAt); if (la !== undefined) o.lockedAt = la; if (typeof m.mission === 'string' && m.mission.trim()) o.mission = m.mission.trim().slice(0, 200); if (typeof m.captainId === 'string' && m.captainId) o.captainId = m.captainId; if (typeof m.pinnedSetPieceId === 'string' && m.pinnedSetPieceId) o.pinnedSetPieceId = m.pinnedSetPieceId; const ps = cleanPreparedSubM(m.preparedSub); if (ps) o.preparedSub = ps; const bt = cleanStringRecord(m.benchTasks); if (Object.keys(bt).length) o.benchTasks = bt; const hm = cleanHighlightsM(m.highlightMoments); if (hm.length) o.highlightMoments = hm; if (typeof m.watchNote === 'string' && m.watchNote.trim()) o.watchNote = m.watchNote.trim().slice(0, 300); const mc52 = cleanMinuteValue(m.missedChances); if (mc52 !== undefined) o.missedChances = Math.min(99, mc52); if (['domine','equilibre','subit'].includes(m.momentum)) o.momentum = m.momentum; if (m.backupPlan && typeof m.backupPlan === 'object' && !Array.isArray(m.backupPlan)) { const bp = {}; if (typeof m.backupPlan.leading === 'string' && m.backupPlan.leading.trim()) bp.leading = m.backupPlan.leading.trim().slice(0, 300); if (typeof m.backupPlan.chasing === 'string' && m.backupPlan.chasing.trim()) bp.chasing = m.backupPlan.chasing.trim().slice(0, 300); if (['leading','chasing'].includes(m.backupPlan.active)) bp.active = m.backupPlan.active; if (Object.keys(bp).length) o.backupPlan = bp; } return o; };
   const cleanSchedule = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) return null; return { id: x.id, date: x.date, kind: x.kind === 'match' ? 'match' : 'training', title: typeof x.title === 'string' ? x.title : '', opponent: typeof x.opponent === 'string' ? x.opponent : '', field: typeof x.field === 'string' ? x.field : '', time: typeof x.time === 'string' ? x.time : '', note: typeof x.note === 'string' ? x.note : '', weather: ['beau', 'pluie', 'orage', 'chaleur'].includes(x.weather) ? x.weather : undefined }; };
   const cleanFavorite = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.name !== 'string' || !x.name) return null; return { id: x.id, name: x.name, drillIds: cleanIds(x.drillIds), minutes: cleanMinuteValue(x.minutes) ?? 0, theme: typeof x.theme === 'string' ? x.theme : '', createdAt: typeof x.createdAt === 'string' ? x.createdAt : undefined }; };
   const cleanChallenge = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.date !== 'string' || !x.date || typeof x.playerId !== 'string' || !x.playerId) return null; return { id: x.id, date: x.date, playerId: x.playerId, playerName: typeof x.playerName === 'string' ? x.playerName : '', drillId: typeof x.drillId === 'string' ? x.drillId : '', drillName: typeof x.drillName === 'string' ? x.drillName : '', done: Boolean(x.done) }; };
@@ -61,6 +63,17 @@
   const cleanLogisticsM = x => { if (!x || typeof x.id !== 'string' || !x.id) return null; const o = { id: x.id, date: typeof x.date === 'string' ? x.date : todayISO(), title: typeof x.title === 'string' && x.title ? x.title : 'Journée' }; for (const k of ['drivers', 'volunteers', 'meetingPoint', 'seats']) if (typeof x[k] === 'string' && x[k]) o[k] = x[k].slice(0, 300); return o; };
   const cleanInventoryM = x => { if (!x || typeof x.id !== 'string' || !x.id) return null; const found = {}; if (x.found && typeof x.found === 'object') for (const [k, val] of Object.entries(x.found)) { const n = Number(val); if (Number.isFinite(n)) found[k] = Math.max(0, Math.round(n)); } return { id: x.id, date: typeof x.date === 'string' ? x.date : todayISO(), found, missing: cleanIds(x.missing) }; };
   const cleanLot50 = v => { if (!v || typeof v !== 'object' || Array.isArray(v)) return null; const o = { positives: cleanLot50ListM(v.positives), journals: cleanLot50ListM(v.journals), badges: cleanLot50ListM(v.badges), formations: Array.isArray(v.formations) ? v.formations.map(cleanFormationM).filter(Boolean).slice(0, 80) : [], annotations: Array.isArray(v.annotations) ? v.annotations.map(cleanAnnotationM).filter(Boolean).slice(0, 60) : [], roles: cleanLot50ListM(v.roles), logistics: Array.isArray(v.logistics) ? v.logistics.map(cleanLogisticsM).filter(Boolean).slice(0, 60) : [], inventory: Array.isArray(v.inventory) ? v.inventory.map(cleanInventoryM).filter(Boolean).slice(0, 60) : [], precision: { teamA: 0, teamB: 0, rounds: 0 } }; if (v.precision && typeof v.precision === 'object') o.precision = { teamA: Math.max(0, Math.round(Number(v.precision.teamA) || 0)), teamB: Math.max(0, Math.round(Number(v.precision.teamB) || 0)), rounds: Math.max(0, Math.round(Number(v.precision.rounds) || 0)) }; const lw = cleanNumTs(v.lastWaterAt); if (lw !== undefined) o.lastWaterAt = lw; if (v.pocketLock) o.pocketLock = true; if (v.backup && typeof v.backup === 'object' && typeof v.backup.json === 'string') { const bat = cleanNumTs(v.backup.at); if (bat !== undefined) o.backup = { at: bat, json: v.backup.json.slice(0, 2000000) }; } return o; };
+  const cleanLot52DateM = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : undefined;
+  const cleanLot52NumM = (v, lo, hi) => { const n = Number(v); return v !== '' && v != null && Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : undefined; };
+  const cleanLot52TestM = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.playerId !== 'string' || !x.playerId || !['jonglage','navette'].includes(x.kind)) return null; const val = Number(x.value); if (!Number.isFinite(val) || val <= 0) return null; const o = { id: x.id, date: cleanLot52DateM(x.date) || todayISO(), playerId: x.playerId, kind: x.kind, value: val }; if (typeof x.playerName === 'string' && x.playerName) o.playerName = x.playerName; const at = cleanNumTs(x.at); if (at !== undefined) o.at = at; return o; };
+  const cleanLot52SkillSnapM = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.playerId !== 'string' || !x.playerId || !x.skills || typeof x.skills !== 'object') return null; const skills = {}; for (const k of ['passe','dribble','tir','defense']) { const n = cleanLot52NumM(x.skills[k], 0, 5); if (n !== undefined) skills[k] = n; } return { id: x.id, date: cleanLot52DateM(x.date) || todayISO(), playerId: x.playerId, skills }; };
+  const cleanLot52LetterM = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.playerId !== 'string' || !x.playerId) return null; const o = { id: x.id, playerId: x.playerId }; for (const k of ['season','force','memory','challenge']) if (typeof x[k] === 'string' && x[k]) o[k] = x[k].slice(0, 1000); return o; };
+  const cleanLot52FieldM = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.name !== 'string' || !x.name.trim()) return null; const o = { id: x.id, name: x.name.trim().slice(0, 120) }; for (const k of ['dressingRoom','parking','water','arrival']) if (typeof x[k] === 'string' && x[k]) o[k] = x[k].slice(0, 300); return o; };
+  const cleanLot52StandingM = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.team !== 'string' || !x.team.trim()) return null; const o = { id: x.id, team: x.team.trim().slice(0, 120) }; for (const k of ['played','won','drawn','lost','gf','ga']) o[k] = cleanLot52NumM(x[k], 0, 999) ?? 0; return o; };
+  const cleanLot52AvailM = x => { const o = cleanLot50EntryM(x); if (!o) return null; if (typeof x.scheduleId === 'string' && x.scheduleId) o.scheduleId = x.scheduleId; return o; };
+  const cleanLot52TeamM = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.name !== 'string' || !x.name.trim()) return null; return { id: x.id, name: x.name.trim().slice(0, 120), playerIds: cleanIds(x.playerIds) }; };
+  const cleanLot52M = v => { if (!v || typeof v !== 'object' || Array.isArray(v)) return null; const o = { difficulty: {}, focusPhrase: typeof v.focusPhrase === 'string' ? v.focusPhrase.slice(0, 500) : '', tests: Array.isArray(v.tests) ? v.tests.map(cleanLot52TestM).filter(Boolean).slice(0, 300) : [], arrivals: cleanLot50ListM(v.arrivals), skillSnapshots: Array.isArray(v.skillSnapshots) ? v.skillSnapshots.map(cleanLot52SkillSnapM).filter(Boolean).slice(0, 200) : [], playerGoals: cleanLot50ListM(v.playerGoals), ideas: cleanLot50ListM(v.ideas), captainPlan: cleanLot50ListM(v.captainPlan), letters: Array.isArray(v.letters) ? v.letters.map(cleanLot52LetterM).filter(Boolean).slice(0, 100) : [], fields: Array.isArray(v.fields) ? v.fields.map(cleanLot52FieldM).filter(Boolean).slice(0, 60) : [], standings: Array.isArray(v.standings) ? v.standings.map(cleanLot52StandingM).filter(Boolean).slice(0, 60) : [], availabilities: Array.isArray(v.availabilities) ? v.availabilities.map(cleanLot52AvailM).filter(Boolean).slice(0, 300) : [], teams: Array.isArray(v.teams) ? v.teams.map(cleanLot52TeamM).filter(Boolean).slice(0, 40) : [], documents: Array.isArray(v.documents) ? v.documents.filter(d => d && typeof d.playerId === 'string' && d.playerId).map(d => ({ playerId: d.playerId, permission: Boolean(d.permission), fiche: Boolean(d.fiche), forms: Boolean(d.forms) })).slice(0, 100) : [], prematch: {}, parentView: Boolean(v.parentView) }; if (v.difficulty && typeof v.difficulty === 'object' && !Array.isArray(v.difficulty)) for (const [k, val] of Object.entries(v.difficulty)) { const n = cleanLot52NumM(val, -2, 2); if (typeof k === 'string' && k && n !== undefined) o.difficulty[k] = n; } if (v.prematch && typeof v.prematch === 'object' && !Array.isArray(v.prematch)) for (const [k, val] of Object.entries(v.prematch)) if (typeof k === 'string' && k && Array.isArray(val)) o.prematch[k] = cleanIds(val.filter(x => typeof x === 'string')).slice(0, 100); if (typeof v.activeTeamId === 'string' && v.activeTeamId) o.activeTeamId = v.activeTeamId; if (v.firstAid && typeof v.firstAid === 'object' && !Array.isArray(v.firstAid)) { const fa = { date: cleanLot52DateM(v.firstAid.date) || todayISO(), items: Array.isArray(v.firstAid.items) ? v.firstAid.items.filter(x => typeof x === 'string' && x).slice(0, 60) : [] }; const exp = cleanLot52DateM(v.firstAid.expiry); if (exp) fa.expiry = exp; o.firstAid = fa; } if (v.storm && typeof v.storm === 'object') { const st = cleanNumTs(v.storm.lastThunderAt); if (st !== undefined) o.storm = { lastThunderAt: st }; } if (v.shade && typeof v.shade === 'object' && !Array.isArray(v.shade)) { const sh = {}; const lst = cleanNumTs(v.shade.lastShadeAt); if (lst !== undefined) sh.lastShadeAt = lst; if (v.shade.noShelter) sh.noShelter = true; if (Object.keys(sh).length) o.shade = sh; } return o; };
+  const readLot52RawM = () => { try { return JSON.parse(localStorage.getItem(lot52Key) || 'null'); } catch { return null; } };
   const readLot50RawM = () => { try { return JSON.parse(localStorage.getItem(lot50Key) || 'null'); } catch { return null; } };
 
   const validISODateM = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
@@ -145,7 +158,7 @@
   function timelineForMatch(match, goalsOverride = null) {
     const goals = goalsOverride || match?.homeGoals || [];
     const entries = [];
-    goals.forEach((g, i) => { if (g && g.minute !== undefined && g.minute !== null && g.minute !== '') entries.push({ kind: 'goal', minute: g.minute, scorer: g.scorer, assist: g.assist, _order: i, text: eventText({ kind: 'goal', minute: g.minute, scorer: g.scorer, assist: g.assist }) }); });
+    goals.forEach((g, i) => { if (g && g.minute !== undefined && g.minute !== null && g.minute !== '') entries.push({ kind: 'goal', minute: g.minute, scorer: g.scorer, assist: g.assist, type: g.type, zone: g.zone, _order: i, text: eventText({ kind: 'goal', minute: g.minute, scorer: g.scorer, assist: g.assist }) + (g.type ? ` · ${g.type}` : '') + (g.zone ? ` · zone ${g.zone}` : '') }); });
     (match?.events || []).forEach((e, i) => entries.push({ ...e, _order: 1000 + i, text: eventText(e) }));
     entries.sort((a, b) => ((a.minute ?? 999) - (b.minute ?? 999)) || (a._order - b._order));
     return entries;
@@ -569,6 +582,7 @@
     homeScore.value = String(goals.length);
     loadRows(home, goals);
     updateScore('home', homeScore, home, team);
+    startRitual();
     renderTimeline();
     if (st) st.textContent = `But noté : ${goal.scorer}${goal.assist ? `, passe ${goal.assist}` : ''}${goal.minute !== undefined ? `, ${goal.minute}e` : ''}.`;
     return true;
@@ -595,13 +609,31 @@
       if (st) st.textContent = 'Écoute en cours… dis « but Théo, passe Lyam ».';
     } catch { if (st) st.textContent = 'Saisie vocale impossible ici : tape la phrase ci-dessous.'; setVoiceListening(false); }
   });
+  // ---------- Lot 52 live extras : occasions manquées, momentum, rituel post-but ----------
+  function renderLiveExtras() {
+    const countEl = el('l52-missed-count'); if (countEl) countEl.textContent = String(missedChancesLive);
+    document.querySelectorAll('[data-l52-momentum]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.l52Momentum === momentumLive)));
+    const mm = el('l52-missed-minus'), mp = el('l52-missed-plus'); if (mm) mm.disabled = missedChancesLive <= 0; if (mp) mp.disabled = missedChancesLive >= 99;
+  }
+  function startRitual() {
+    const box = el('l52-ritual'); if (!box) return;
+    if (ritualTimer) clearInterval(ritualTimer);
+    ritualLeft = 30; box.hidden = false;
+    const tick = () => { if (ritualLeft <= 0) { clearInterval(ritualTimer); ritualTimer = null; box.hidden = true; return; } box.textContent = `But ! Replacez-vous · ${ritualLeft} s`; ritualLeft--; };
+    tick(); ritualTimer = setInterval(tick, 1000);
+  }
+  el('l52-missed-plus')?.addEventListener('click', () => { missedChancesLive = Math.min(99, missedChancesLive + 1); renderLiveExtras(); });
+  el('l52-missed-minus')?.addEventListener('click', () => { missedChancesLive = Math.max(0, missedChancesLive - 1); renderLiveExtras(); });
+  document.querySelectorAll('[data-l52-momentum]').forEach(b => b.addEventListener('click', () => { momentumLive = b.dataset.l52Momentum || ''; renderLiveExtras(); }));
   // ---------- Goal rows & photo picker ----------
   function refreshRowSummary(row) {
     const s = row.querySelector('.goal-summary-text'); if (!s) return;
     const scorer = row.querySelector('[name=scorer]')?.value.trim() || '—';
     const assist = row.querySelector('[name=assist]')?.value.trim() || '—';
     const minute = row.querySelector('[name=minute]')?.value.trim();
-    s.textContent = `Buteur : ${scorer} · Passeur : ${assist}${minute ? ` · Minute : ${minute}e` : ''}`;
+    const gtype = row.querySelector('[name=type]')?.value.trim();
+    const gzone = row.querySelector('[name=zone]')?.value.trim();
+    s.textContent = `Buteur : ${scorer} · Passeur : ${assist}${minute ? ` · Minute : ${minute}e` : ''}${gtype ? ` · ${gtype}` : ''}${gzone ? ` · zone ${gzone}` : ''}`;
   }
   function renderPickers() {
     const rowsEl = home.querySelector('.rows');
@@ -655,6 +687,19 @@
     const minuteInput = element('input'); minuteInput.name = 'minute'; minuteInput.type = 'number'; minuteInput.min = '0'; minuteInput.max = '120'; minuteInput.inputMode = 'numeric'; minuteInput.placeholder = 'ex. 23';
     minuteInput.addEventListener('input', () => { refreshRowSummary(row); renderTimeline(); });
     minuteWrap.append(minuteInput); manual.append(minuteWrap);
+    const typeWrap = element('label', 'Type de but'); typeWrap.className = 'goal-type-wrap';
+    const typeSelect = element('select'); typeSelect.name = 'type';
+    for (const [val, lab] of [['', 'Non précisé'], ['pied droit', 'Pied droit'], ['pied gauche', 'Pied gauche'], ['tête', 'Tête'], ['coup de pied arrêté', 'Coup de pied arrêté']]) { const opt = element('option', lab); opt.value = val; typeSelect.append(opt); }
+    typeSelect.addEventListener('input', () => { refreshRowSummary(row); renderTimeline(); });
+    typeWrap.append(typeSelect); manual.append(typeWrap);
+    const zoneWrap = element('label', 'Zone du but'); zoneWrap.className = 'goal-zone-wrap';
+    const zoneSelect = element('select'); zoneSelect.name = 'zone';
+    for (const [val, lab] of [['', 'Non précisée'], ['gauche', 'Gauche'], ['centre', 'Centre'], ['droite', 'Droite']]) { const opt = element('option', lab); opt.value = val; zoneSelect.append(opt); }
+    zoneSelect.addEventListener('input', () => { refreshRowSummary(row); renderTimeline(); });
+    zoneWrap.append(zoneSelect);
+    const zonePitch = element('div'); zonePitch.className = 'lot52-zone-pitch'; zonePitch.setAttribute('role', 'group'); zonePitch.setAttribute('aria-label', 'Zone sur mini-terrain');
+    for (const z of ['gauche', 'centre', 'droite']) { const zb = element('button', z[0].toUpperCase() + z.slice(1)); zb.type = 'button'; zb.className = 'lot52-zone-btn'; zb.dataset.zone = z; zb.setAttribute('aria-pressed', 'false'); zb.addEventListener('click', () => { zoneSelect.value = z; zonePitch.querySelectorAll('.lot52-zone-btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.zone === z))); refreshRowSummary(row); renderTimeline(); }); zonePitch.append(zb); }
+    zoneWrap.append(zonePitch); manual.append(zoneWrap);
     row.append(manual);
     return row;
   };
@@ -703,6 +748,7 @@
       const n = Math.min(99, goalCount(input) + 1);
       input.value = n;
       updateScore(side, input, section, name());
+      if (side === 'home') startRitual();
       status.textContent = '';
     });
     el(side + '-remove').addEventListener('click', () => {
@@ -733,6 +779,7 @@
   const mode = el('clock-mode'), stage = el('clock-phase'), detail = el('clock-format-detail'), custom = el('clock-custom');
   const signalEl = el('clock-signal');
   const autoBtn = el('clock-auto'), soundBtn = el('clock-sound');
+  const stoppageBtn = el('clock-stoppage');
   const countInput = el('clock-count'), periodInput = el('clock-period'), breakInput = el('clock-break');
   const limit = (value, low, high) => Math.min(high, Math.max(low, Math.trunc(Number(value)) || low));
   const timeText = sec => `${String(Math.floor(sec / 60)).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
@@ -740,6 +787,7 @@
   let phases, index, elapsed, started, interval, used, finished;
   let autoAdvance = true, soundOn = true, soundBoosted = false;
   let signalKey = '', announcement = '', lastBeep = -1, audioCtx = null;
+  let stoppage = false, visualTimer = null;
   const stop = () => { clearInterval(interval); interval = null; started = null; };
   const build = () => {
     if (mode.value === 'free') return [{ label: 'Chrono libre', seconds: null }];
@@ -780,6 +828,8 @@
       osc.start(t); osc.stop(t + dur + 0.02);
     } catch {}
   };
+  const hideVisual = () => { if (visualTimer) { clearTimeout(visualTimer); visualTimer = null; } const box = el('match-visual-alert'); if (box) box.hidden = true; };
+  const showVisual = text => { const box = el('match-visual-alert'), txt = el('match-visual-alert-text'); if (!box || !txt || !text) return; txt.textContent = text; box.hidden = false; if (visualTimer) clearTimeout(visualTimer); visualTimer = setTimeout(hideVisual, 6000); };
   const signalTransition = (key, kind) => {
     if (signalKey === key) return;
     signalKey = key;
@@ -796,6 +846,7 @@
       announcement = 'Fin du match';
       try { navigator.vibrate?.([200, 90, 200]); } catch {}
     }
+    showVisual(announcement);
     changeText(signalEl, announcement ? ' ' + announcement : '');
   };
   const updateClockToggles = () => {
@@ -804,6 +855,14 @@
   };
   autoBtn?.addEventListener('click', () => { autoAdvance = !autoAdvance; updateClockToggles(); });
   soundBtn?.addEventListener('click', () => { soundOn = !soundOn; if (soundOn) ensureAudio(); updateClockToggles(); });
+  el('match-visual-alert-ok')?.addEventListener('click', hideVisual);
+  stoppageBtn?.addEventListener('click', () => {
+    ensureAudio();
+    const time = Date.now();
+    if (started !== null) { elapsed += Math.max(0, time - started); stop(); stoppage = true; announcement = 'Arrêt de jeu · minute conservée'; used = true; try { navigator.vibrate?.(80); } catch {} beep(660, 0.12); }
+    else if (stoppage) { stoppage = false; announcement = ''; start(time); }
+    drawClock(time);
+  });
   const drawClock = (time = Date.now()) => {
     let phase = phases[index];
     let cap = ceiling(phase);
@@ -829,20 +888,22 @@
     }
     changeText(clockEl, phase.manual ? '—' : timeText(phase.seconds === null ? Math.floor(ms / 1000) : Math.ceil((cap - ms) / 1000)));
     clockEl.setAttribute('aria-label', phase.seconds === null ? 'Temps écoulé' : 'Temps restant');
-    changeText(stage, finished ? 'Fin du match' : phase.label + (done ? ' · terminée' : ''));
+    changeText(stage, finished ? 'Fin du match' : phase.label + (done ? ' · terminée' : '') + (stoppage ? ' · Arrêt de jeu — minute conservée' : ''));
     changeText(signalEl, announcement ? ' ' + announcement : '');
     changeText(toggleClock, finished ? 'Terminé' : done && !next ? 'Terminer le chrono' : phase.manual ? 'Lancer la période 2' : done
       ? next.manual ? 'Passer à la mi-temps' : next.label.startsWith('Pause') ? 'Lancer la pause' : 'Lancer la période suivante'
       : started !== null ? 'Suspendre' : elapsed ? 'Reprendre' : 'Démarrer');
     toggleClock.disabled = finished; resetClock.disabled = !used; mode.disabled = used;
+    if (stoppageBtn) { stoppageBtn.textContent = stoppage ? '▶ Reprendre (arrêt de jeu)' : '⏸ Arrêt de jeu'; stoppageBtn.setAttribute('aria-pressed', String(stoppage)); stoppageBtn.disabled = finished; }
     custom.hidden = mode.value !== 'custom' || used;
     for (const field of [countInput, periodInput, breakInput]) field.disabled = custom.hidden;
     changeText(detail, mode.value === 'summer' ? '3 × 20 min · 2 pauses de 3 min · enchaînement auto' : mode.value === 'tournament' ? '2 × 20 min · mi-temps manuelle' : mode.value === 'custom' && used ? `${countInput.value} × ${limit(periodInput.value, 1, 90)} min · pause ${limit(breakInput.value, 0, 30)} min` : '');
   };
-  const clearClock = () => { stop(); index = 0; elapsed = 0; used = false; finished = false; signalKey = ''; announcement = ''; lastBeep = -1; phases = build(); drawClock(); };
+  const clearClock = () => { stop(); index = 0; elapsed = 0; used = false; finished = false; signalKey = ''; announcement = ''; lastBeep = -1; stoppage = false; hideVisual(); phases = build(); drawClock(); };
   const start = time => { started = time; interval = setInterval(drawClock, 200); };
   toggleClock.addEventListener('click', () => {
     ensureAudio();
+    if (stoppage) { stoppage = false; if (announcement === 'Arrêt de jeu · minute conservée') announcement = ''; }
     const time = Date.now(); drawClock(time);
     if (finished) return;
     const phase = phases[index];
@@ -881,7 +942,7 @@
     } catch {}
   });
   // ---------- Collect / load / clear / edit ----------
-  const collect = (section, n) => Array.from(section.querySelector('.rows').children).slice(0, n).map(row => { const g = { scorer: row.querySelector('[name=scorer]').value.trim(), assist: row.querySelector('[name=assist]').value.trim() }; const minute = cleanMinuteValue(row.querySelector('[name=minute]')?.value); if (minute !== undefined) g.minute = minute; return g; });
+  const collect = (section, n) => Array.from(section.querySelector('.rows').children).slice(0, n).map(row => { const g = { scorer: row.querySelector('[name=scorer]').value.trim(), assist: row.querySelector('[name=assist]').value.trim() }; const minute = cleanMinuteValue(row.querySelector('[name=minute]')?.value); if (minute !== undefined) g.minute = minute; const gt = row.querySelector('[name=type]')?.value.trim(); if (gt) g.type = gt; const gz = row.querySelector('[name=zone]')?.value.trim(); if (gz) g.zone = gz; return g; });
   const loadRows = (section, goals) => {
     section.querySelector('.rows').replaceChildren();
     updateRows(section, goals.length);
@@ -889,6 +950,8 @@
       row.querySelector('[name=scorer]').value = goals[i].scorer;
       row.querySelector('[name=assist]').value = goals[i].assist;
       const minuteInput = row.querySelector('[name=minute]'); if (minuteInput) minuteInput.value = goals[i].minute ?? '';
+      const typeSelect = row.querySelector('[name=type]'); if (typeSelect) typeSelect.value = goals[i].type || '';
+      const zoneSelect = row.querySelector('[name=zone]'); if (zoneSelect) { zoneSelect.value = goals[i].zone || ''; row.querySelectorAll('.lot52-zone-btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.zone === (goals[i].zone || '')))); }
     });
     refreshAllSummaries(); renderPickers(); renderTimeline();
   };
@@ -898,6 +961,7 @@
     dateInput.value = todayISO();
     presentIds = []; absentIds = []; presenceTouched = false;
     lineup = {}; minutesPlayed = {}; matchEvents = [];
+    missedChancesLive = 0; momentumLive = ''; if (ritualTimer) { clearInterval(ritualTimer); ritualTimer = null; } const ritualBox = el('l52-ritual'); if (ritualBox) ritualBox.hidden = true; renderLiveExtras();
     loadRows(home, []); updateScore('home', homeScore, home, team); updateOpponent(); renderAttendance(); renderMatchExtras(); setPickerField('scorer'); clearClock(); guardConfirmed = false; hideGuardWarnings(); error.textContent = '';
   };
   cancel.addEventListener('click', () => { clear(); status.textContent = ''; opponent.focus(); });
@@ -911,6 +975,7 @@
     presentIds = (m.presentIds && m.presentIds.length) ? cleanIds(m.presentIds) : list.filter(p => !absentIds.includes(p.id)).map(p => p.id);
     presenceTouched = true;
     const cleanM = cleanMatch(m); lineup = { ...cleanM.lineup }; minutesPlayed = { ...cleanM.minutes }; matchEvents = cleanM.events.map(e => ({ ...e }));
+    missedChancesLive = cleanM.missedChances || 0; momentumLive = cleanM.momentum || ''; renderLiveExtras();
     loadRows(home, cleanM.homeGoals); updateScore('home', homeScore, home, team); updateOpponent(); renderAttendance(); renderMatchExtras();
     save.textContent = 'Enregistrer les modifications'; cancel.hidden = false; opponent.focus();
   };
@@ -920,6 +985,7 @@
     date: /^\d{4}-\d{2}-\d{2}$/.test(dateInput.value) ? dateInput.value : todayISO(),
     homeGoals: collect(home, goalCount(homeScore)),
     awayGoals: Array.from({ length: goalCount(awayScore) }, () => ({ scorer: '', assist: '' })),
+    missedChances: missedChancesLive, momentum: momentumLive || undefined,
     presentIds: effectivePresentIds(),
     absentIds: matchRoster().filter(p => absentIds.includes(p.id)).map(p => p.id),
     events: cleanEvents(matchEvents), minutes: cleanMinutesRecord(minutesPlayed), lineup: cleanStringRecord(lineup)
@@ -1077,7 +1143,7 @@
     try {
       const payload = {
         schema: 'soccer-hsc-sync-v1', exportedAt: new Date().toISOString(),
-        players: profiles().map(p => { const q = { id: p.id, name: p.name }; if (p.photoUrl) q.photoUrl = p.photoUrl; if (p.photoCutoutUrl) q.photoCutoutUrl = p.photoCutoutUrl; for (const k of ['strongFoot', 'skills', 'energyLevel', 'energyDate', 'returnStage', 'emergencyContact', 'jerseyNumber', 'laundryDone']) if (p[k] !== undefined) q[k] = p[k]; return q; }),
+        players: profiles().map(p => { const q = { id: p.id, name: p.name }; if (p.photoUrl) q.photoUrl = p.photoUrl; if (p.photoCutoutUrl) q.photoCutoutUrl = p.photoCutoutUrl; for (const k of ['strongFoot', 'skills', 'energyLevel', 'energyDate', 'returnStage', 'emergencyContact', 'jerseyNumber', 'laundryDone', 'birthDate', 'licenseExpiry', 'permissionExpiry', 'archived']) if (p[k] !== undefined) q[k] = p[k]; return q; }),
         matches: read().map(cleanMatch),
         attendance: readAttendance().map(cleanAttendance),
         schedule: readSyncList(scheduleKey, cleanSchedule),
@@ -1086,7 +1152,8 @@
         guests: readSyncList(guestsKey, cleanGuest),
         objectives: readSyncList(objectivesKey, cleanObjective),
         equipment: cleanEquipmentObj(readEquipmentRaw()) || undefined,
-        lot50: cleanLot50(readLot50RawM()) || undefined
+        lot50: cleanLot50(readLot50RawM()) || undefined,
+        lot52: cleanLot52M(readLot52RawM()) || undefined
       };
       const text = JSON.stringify(payload, null, 2);
       el('sync-text').value = text;
@@ -1128,6 +1195,7 @@
       const cleanObjectivesIn = cleanSyncList(parsed.objectives, cleanObjective);
       const cleanEquipmentIn = cleanEquipmentObj(parsed.equipment);
       const cleanLot50In = cleanLot50(parsed.lot50);
+      const cleanLot52In = cleanLot52M(parsed.lot52);
       const mergeById = (incoming, key, cleaner, limit) => [...incoming, ...readSyncList(key, cleaner).filter(x => !incoming.some(y => y.id === x.id))].slice(0, limit);
       let extrasCount = 0;
       if (Array.isArray(parsed.schedule)) { localStorage.setItem(scheduleKey, JSON.stringify(mergeById(cleanSched, scheduleKey, cleanSchedule, 200))); extrasCount += cleanSched.length; }
@@ -1137,10 +1205,11 @@
       if (Array.isArray(parsed.objectives)) { localStorage.setItem(objectivesKey, JSON.stringify(mergeById(cleanObjectivesIn, objectivesKey, cleanObjective, 200))); extrasCount += cleanObjectivesIn.length; }
       if (cleanEquipmentIn) { localStorage.setItem(equipmentKey, JSON.stringify(cleanEquipmentIn)); extrasCount += 1; }
       if (cleanLot50In) { localStorage.setItem(lot50Key, JSON.stringify(cleanLot50In)); extrasCount += 1; try { window.dispatchEvent(new CustomEvent('soccer-lot50-changed')); } catch {} }
+      if (cleanLot52In) { localStorage.setItem(lot52Key, JSON.stringify(cleanLot52In)); extrasCount += 1; try { window.dispatchEvent(new CustomEvent('soccer-lot52-changed')); } catch {} }
       try { pushUndoEntry({ kind: 'sync', matchesBefore: syncMatchesBefore, attendanceBefore: syncAttendanceBefore, label: 'Synchronisation importée' }); } catch {}
       buildRoster(); renderAttendance(); renderMatchExtras(); renderPickers(); refreshAllSummaries();
       renderHistory(merged); renderLeaderboard();
-      syncStatus.textContent = `Import terminé : ${playerCount} joueur(s), ${cleanMatches.length} match(s), ${cleanAtt.length} présence(s), ${extrasCount} plan/favori/défi/invité/objectif/matériel/lot 50.`;
+      syncStatus.textContent = `Import terminé : ${playerCount} joueur(s), ${cleanMatches.length} match(s), ${cleanAtt.length} présence(s), ${extrasCount} plan/favori/défi/invité/objectif/matériel/lot 50/lot 52.`;
     } catch { syncStatus.textContent = 'Import impossible : colle un JSON soccer-hsc-sync-v1 valide.'; }
   });
   // ---------- History & save ----------
@@ -1153,7 +1222,7 @@
       details.append(element('summary', `${team} ${m.homeGoals.length}–${m.awayGoals.length} ${m.opponent}${dateText}`));
       if (m.homeGoals.length) {
         const rows = element('ol');
-        for (const g of m.homeGoals) rows.append(element('li', (g.minute !== undefined ? `${g.minute}e · ` : '') + (g.scorer || 'Buteur non indiqué') + (g.assist ? ' · Passe : ' + g.assist : '')));
+        for (const g of m.homeGoals) rows.append(element('li', (g.minute !== undefined ? `${g.minute}e · ` : '') + (g.scorer || 'Buteur non indiqué') + (g.assist ? ' · Passe : ' + g.assist : '') + (g.type ? ' · ' + g.type : '') + (g.zone ? ' · zone ' + g.zone : '')));
         details.append(element('h3', team), rows);
       }
       if ((m.presentIds && m.presentIds.length) || (m.absentIds && m.absentIds.length)) {
@@ -1190,8 +1259,8 @@
       const present = effectivePresentIds();
       const absent = matchRoster().filter(p => absentIds.includes(p.id)).map(p => p.id);
       const prevRaw = idx === -1 ? null : matches[idx];
-      const prevLot50 = prevRaw ? { locked: prevRaw.locked, lockedAt: prevRaw.lockedAt, mission: prevRaw.mission, captainId: prevRaw.captainId, pinnedSetPieceId: prevRaw.pinnedSetPieceId, preparedSub: prevRaw.preparedSub, benchTasks: prevRaw.benchTasks, highlightMoments: prevRaw.highlightMoments } : {};
-      const m = cleanMatch({ id: editing || crypto.randomUUID(), opponent: name, date, homeGoals: collect(home, goalCount(homeScore)), awayGoals, presentIds: present, absentIds: absent, events: matchEvents, minutes: minutesPlayed, lineup, ...prevLot50 });
+      const prevLot50 = prevRaw ? { locked: prevRaw.locked, lockedAt: prevRaw.lockedAt, mission: prevRaw.mission, captainId: prevRaw.captainId, pinnedSetPieceId: prevRaw.pinnedSetPieceId, preparedSub: prevRaw.preparedSub, benchTasks: prevRaw.benchTasks, highlightMoments: prevRaw.highlightMoments, watchNote: prevRaw.watchNote, backupPlan: prevRaw.backupPlan } : {};
+      const m = cleanMatch({ id: editing || crypto.randomUUID(), opponent: name, date, homeGoals: collect(home, goalCount(homeScore)), awayGoals, presentIds: present, absentIds: absent, events: matchEvents, minutes: minutesPlayed, lineup, missedChances: missedChancesLive, momentum: momentumLive || undefined, ...prevLot50 });
       const guardWarns = guardWarnings(m);
       if (guardWarns.length && !guardConfirmed) { guardConfirmed = true; showGuardWarnings(guardWarns); status.textContent = 'Vérifie les garde-fous ci-dessous, puis appuie encore sur Enregistrer pour confirmer.'; return; }
       const oldMatch = idx === -1 ? null : cleanMatch(matches[idx]);
@@ -1201,11 +1270,12 @@
       localStorage.setItem(storageKey, JSON.stringify(matches));
       writeAttendanceEntry({ id: `match-${m.id}`, date, kind: 'match', presentIds: present, absentIds: absent, label: `c. ${name}` });
       try { window.dispatchEvent(new CustomEvent('soccer-lot50-match-changed')); } catch {}
+      try { window.dispatchEvent(new CustomEvent('soccer-lot52-match-changed', { detail: { id: m.id } })); } catch {}
       try { pushUndoEntry({ kind: 'match', matchId: m.id, previousMatch: oldMatch, attendanceId: `match-${m.id}`, previousAttendance: oldAtt, label: wasEditing ? `Match modifié c. ${name}` : `Match enregistré c. ${name}` }); } catch {}
     } catch { error.textContent = 'Impossible d’enregistrer dans ce navigateur. Vérifie ses réglages de stockage et réessaie.'; return; }
     renderHistory(matches); renderLeaderboard(); clear(); status.textContent = wasEditing ? 'Match mis à jour.' : 'Match enregistré.';
   });
   dateInput.value = todayISO();
-  renderAttendance(); renderMatchExtras();
+  renderAttendance(); renderMatchExtras(); renderLiveExtras();
   try { const ms = read(); renderHistory(ms); renderLeaderboard(); } catch { error.textContent = 'Les matchs enregistrés dans ce navigateur ne sont pas accessibles.'; }
 })();

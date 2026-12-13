@@ -6,11 +6,13 @@
   <title>Match · Soccer Haute-Saint-Charles</title>
   <link rel="stylesheet" href="assets/match.css?v=lot3">
   <link rel="stylesheet" href="assets/lot50.css?v=lot50">
+  <link rel="stylesheet" href="assets/lot52.css?v=lot52">
   <link rel="stylesheet" href="assets/player-match-stats.css?v=stats75">
-  <script src="assets/players.js?v=lot50" defer></script>
+  <script src="assets/players.js?v=lot52" defer></script>
   <script src="assets/player-match-stats.js?v=lot50" defer></script>
-  <script src="assets/match.js?v=lot50" defer></script>
+  <script src="assets/match.js?v=lot52" defer></script>
   <script src="assets/lot50.js?v=lot50" defer></script>
+  <script src="assets/lot52.js?v=lot52" defer></script>
 </head>
 <body>
 <main>
@@ -25,9 +27,11 @@
             <span id="match-clock" role="timer" aria-label="Temps restant">20:00</span>
             <button id="clock-toggle" type="button">Démarrer</button>
             <button id="clock-reset" type="button" aria-label="Réinitialiser le chrono" title="Réinitialiser le chrono" disabled>↻</button>
+            <button id="clock-stoppage" type="button" aria-pressed="false">⏸ Arrêt de jeu</button>
             <button id="clock-auto" type="button" aria-pressed="true">Auto : oui</button>
             <button id="clock-sound" type="button" aria-pressed="true">🔊 oui</button>
           </div>
+          <div id="match-visual-alert" class="match-visual-alert" role="alert" hidden><strong id="match-visual-alert-text"></strong><button type="button" id="match-visual-alert-ok">OK</button></div>
           <label class="match-format">Format du match<select id="clock-mode">
             <option value="summer">Ligue ARSQ · été 2026 (U11/U12)</option>
             <option value="tournament">Tournoi/festival ARSQ · hiver</option>
@@ -61,6 +65,11 @@
         </div>
       </div>
       <label class="match-date">Date du match<input id="match-date" type="date"></label>
+      <div class="lot52-live-extras" aria-label="Occasions manquées et momentum">
+        <div class="lot50-chips"><strong>Occasions manquées : <span id="l52-missed-count">0</span></strong><button id="l52-missed-minus" type="button" aria-label="Retirer une occasion manquée">− 1</button><button id="l52-missed-plus" type="button" aria-label="Ajouter une occasion manquée">+ 1</button></div>
+        <div class="lot50-chips" role="group" aria-label="Momentum"><span>Momentum :</span><button type="button" data-l52-momentum="domine" aria-pressed="false">On domine</button><button type="button" data-l52-momentum="equilibre" aria-pressed="false">Équilibré</button><button type="button" data-l52-momentum="subit" aria-pressed="false">On subit</button></div>
+        <p id="l52-ritual" class="lot52-ritual" role="status" hidden>But ! Replacez-vous</p>
+      </div>
     </div>
     <section class="match-extra phone-test-match" aria-label="Test téléphone"><h2>Test téléphone · 10 secondes</h2><p class="match-hint">Musique, gros décompte, bips dans les 5 dernières secondes, vibration et tentative d’écran toujours allumé, avant le match.</p><div id="phone-test-count" class="phone-test-count" role="timer">10</div><div class="match-extra-actions"><button id="phone-test-btn" type="button">Tester le téléphone (10 s)</button></div><p id="phone-test-status" class="match-status-line" role="status"></p></section>
     <section class="match-attendance" aria-label="Présences avant le match">
@@ -123,6 +132,7 @@
     <p id="match-status" role="status"></p>
   </form>
   <div data-l50-mount="match"></div>
+  <div data-l52-mount="match"></div>
   <section id="leaderboard" class="team-leaderboard" aria-label="Classement des buteurs et passeurs">
     <div class="leaderboard-head"><h2>Classement HSC</h2><div class="leaderboard-tabs" role="group" aria-label="Tri du classement"><button type="button" data-lb="points" aria-pressed="true">Points</button><button type="button" data-lb="goals" aria-pressed="false">Buteurs</button><button type="button" data-lb="assists" aria-pressed="false">Passeurs</button></div></div>
     <div id="leaderboard-body"></div>
