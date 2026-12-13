@@ -38,7 +38,33 @@
   function leaveRoute() {
     if (location.hash) location.hash = '';
   }
+  function groupTools() {
+    if (document.querySelector('details.more-tools')) return;
+    var groups = [
+      ['training', 'more-tools-training'],
+      ['player', 'more-tools-joueurs'],
+      ['org', 'more-tools-saison'],
+      ['match', 'more-tools-match']
+    ];
+    groups.forEach(function (g) {
+      var mounts = [];
+      ['data-l50-mount', 'data-l52-mount'].forEach(function (attr) {
+        document.querySelectorAll('[' + attr + '="' + g[0] + '"]').forEach(function (m) { mounts.push(m); });
+      });
+      if (!mounts.length) return;
+      var first = mounts.filter(function (m) { return m.hasAttribute('data-l52-mount'); })[0] || mounts[0];
+      if (!first.parentNode) return;
+      var det = document.createElement('details');
+      det.className = 'more-tools ' + g[1];
+      var sum = document.createElement('summary');
+      sum.textContent = 'Plus d\u2019outils';
+      det.appendChild(sum);
+      first.parentNode.insertBefore(det, first);
+      mounts.forEach(function (m) { det.appendChild(m); });
+    });
+  }
   function mount() {
+    groupTools();
     var app = document.getElementById('app');
     if (!app || document.querySelector('.category-nav')) return;
     var nav = document.createElement('nav');

@@ -31,3 +31,19 @@ body.cat-session #lot50-home,body.cat-session #lot52-home{display:none!important
   .category-nav{display:none!important}
   #lot52-home,[data-l52-mount="print"]{display:block!important}
 }
+
+/* Menus allégés (miroir app v57) : outils secondaires des lots 50/52 repliés fermés par défaut,
+   une section « Plus d'outils » par catégorie ; masquées dans les autres catégories. */
+.more-tools{margin:14px 0;padding:0 12px;border:1px solid var(--border,var(--line,#8e777e));border-radius:14px;background:var(--surface,#231d20);color:var(--text,#fffafa)}
+.more-tools>summary{cursor:pointer;min-height:52px;display:block;align-content:center;font-weight:900;font-size:16px;color:inherit}
+.more-tools>summary:focus-visible{outline:3px solid #FFDB8C;outline-offset:2px}
+.more-tools[open]{padding-bottom:12px}
+body.catview-accueil :is(.more-tools-training,.more-tools-joueurs,.more-tools-saison,.more-tools-match),
+body.catview-entrainement :is(.more-tools-joueurs,.more-tools-saison,.more-tools-match),
+body.catview-joueurs :is(.more-tools-training,.more-tools-saison,.more-tools-match),
+body.catview-saison :is(.more-tools-training,.more-tools-joueurs,.more-tools-match){display:none!important}
+@media print{
+  .more-tools{display:block!important;border:0;background:#fff;color:#111}
+  .more-tools>summary{display:none}
+  .more-tools>*:not(summary){display:block}
+}
