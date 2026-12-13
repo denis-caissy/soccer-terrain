@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Match · Soccer Haute-Saint-Charles</title>
-  <link rel="stylesheet" href="assets/match.css?v=ten1">
-  <link rel="stylesheet" href="assets/player-match-stats.css?v=ten1">
+  <link rel="stylesheet" href="assets/match.css?v=quinze1">
+  <link rel="stylesheet" href="assets/player-match-stats.css?v=stats75">
   <script src="assets/players.js?v=ten1" defer></script>
   <script src="assets/player-match-stats.js?v=ten1" defer></script>
-  <script src="assets/match.js?v=ten3" defer></script>
+  <script src="assets/match.js?v=quinze1" defer></script>
 </head>
 <body>
 <main>
@@ -64,6 +64,49 @@
       <h2>Présences avant le match</h2>
       <div id="attendance-rows" class="attendance-grid"></div>
       <p id="attendance-empty" hidden>Ajoute les joueurs dans <a href="profile.html">Profil</a> pour noter les présences.</p>
+    </section>
+    <section class="match-extra" aria-label="Composition avant le coup d'envoi">
+      <h2>Composition avant le coup d’envoi</h2>
+      <p class="match-hint">Place chaque joueur présent sur le terrain ou au banc.</p>
+      <div id="lineup-rows" class="lineup-grid"></div>
+      <p id="lineup-empty" class="match-hint" hidden>Aucun joueur dans Profil pour composer l’équipe.</p>
+    </section>
+    <section class="match-extra" aria-label="Minutes jouées">
+      <h2>Minutes jouées</h2>
+      <p class="match-hint">Note les minutes de chacun pendant le match; le chrono continue.</p>
+      <div id="minutes-rows" class="minutes-grid"></div>
+      <p id="fair-alert" class="fair-alert" role="status"></p>
+    </section>
+    <section class="match-extra" aria-label="Remplacements">
+      <h2>Remplacements en un toucher</h2>
+      <div class="match-form-grid">
+        <label>Joueur qui sort<select id="sub-out"></select></label>
+        <label>Joueur qui entre<select id="sub-in"></select></label>
+        <label>Minute<input id="sub-minute" type="number" min="0" max="120" inputmode="numeric" placeholder="ex. 31"></label>
+      </div>
+      <div class="match-extra-actions"><button id="sub-add" type="button">Ajouter le remplacement</button></div>
+      <p id="sub-status" class="match-status-line" role="status"></p>
+    </section>
+    <section class="match-extra" aria-label="Saisie vocale bord de terrain">
+      <h2>Saisie vocale bord de terrain</h2>
+      <p class="match-hint">Dis « but Théo, passe Lyam », avec la minute si tu veux : « but Théo, passe Lyam, 23e ».</p>
+      <div class="match-extra-actions"><button id="voice-toggle" type="button" aria-pressed="false">🎙 Parler</button></div>
+      <label>Ou tape la phrase<input id="voice-text" maxlength="160" autocomplete="off" placeholder="but Théo, passe Lyam, 23e"></label>
+      <div class="match-extra-actions"><button id="voice-apply" type="button">Noter ce but</button></div>
+      <p id="voice-status" class="match-status-line" role="status"></p>
+    </section>
+    <section class="match-extra" aria-label="Ligne du temps du match">
+      <h2>Ligne du temps</h2>
+      <div class="match-form-grid">
+        <label>Type<select id="event-kind"><option value="injury">Blessure</option><option value="card">Carton</option><option value="note">Note</option></select></label>
+        <label>Joueur<select id="event-player"></select></label>
+        <label>Minute<input id="event-minute" type="number" min="0" max="120" inputmode="numeric" placeholder="ex. 18"></label>
+        <label>Détail<input id="event-detail" maxlength="120" autocomplete="off" placeholder="ce qui s’est passé"></label>
+      </div>
+      <div class="match-extra-actions"><button id="event-add" type="button">Ajouter à la ligne du temps</button></div>
+      <p id="event-status" class="match-status-line" role="status"></p>
+      <ol id="timeline-list" class="timeline-list"></ol>
+      <p id="timeline-empty" class="match-hint">Aucun événement manuel pour l’instant. Les buts avec minute apparaîtront ici aussi.</p>
     </section>
     <datalist id="match-roster"></datalist>
     <details class="goals" id="home-goals" hidden><summary>Buteurs et passeurs · Haute-Saint-Charles</summary>

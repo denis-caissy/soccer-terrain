@@ -3,6 +3,10 @@
   const team = 'Haute-Saint-Charles';
   const storageKey = 'soccer-terrain.matches.v1';
   const attendanceKey = 'soccer-terrain.attendance.v1';
+  const scheduleKey = 'soccer-terrain.schedule.v1';
+  const favoritesKey = 'soccer-terrain.favorites.v1';
+  const challengesKey = 'soccer-terrain.challenges.v1';
+  const progressKey = 'soccer-terrain.progress.v1';
   const el = (id) => document.getElementById(id);
   const form = el('match-form'), opponent = el('opponent'), homeScore = el('home-score'), awayScore = el('away-score');
   const cancel = el('cancel-edit'), save = el('save-match'), status = el('match-status'), error = el('match-error');
@@ -14,6 +18,7 @@
   let presentIds = [], absentIds = [], presenceTouched = false;
   let lbTab = 'points';
   let sideline = false;
+  let lineup = {}, minutesPlayed = {}, matchEvents = [];
   const validScore = s => /^\d{1,2}$/.test(s);
   const goalCount = e => validScore(e.value) ? Number(e.value) : 0;
   const element = (tag, text) => { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; return node; };
@@ -22,8 +27,17 @@
   const todayISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
   const fmtDate = iso => { if (!iso) return ''; try { return new Date(iso + 'T12:00:00').toLocaleDateString('fr-CA', { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return iso; } };
   const cleanIds = v => Array.isArray(v) ? [...new Set(v.filter(x => typeof x === 'string' && x))] : [];
-  const cleanGoal = g => ({ scorer: typeof g?.scorer === 'string' ? g.scorer : '', assist: typeof g?.assist === 'string' ? g.assist : '' });
-  const cleanMatch = m => ({ id: m.id, opponent: m.opponent, date: typeof m.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : undefined, homeGoals: Array.isArray(m.homeGoals) ? m.homeGoals.map(cleanGoal) : [], awayGoals: Array.isArray(m.awayGoals) ? m.awayGoals.map(cleanGoal) : [], presentIds: cleanIds(m.presentIds), absentIds: cleanIds(m.absentIds) });
+  const cleanMinuteValue = v => { const n = Number(v); return v !== '' && v != null && Number.isFinite(n) ? Math.max(0, Math.min(999, Math.round(n))) : undefined; };
+  const cleanGoal = g => { const out = { scorer: typeof g?.scorer === 'string' ? g.scorer : '', assist: typeof g?.assist === 'string' ? g.assist : '' }; const minute = cleanMinuteValue(g?.minute); if (minute !== undefined) out.minute = minute; return out; };
+  const cleanEvents = v => Array.isArray(v) ? v.filter(e => e && typeof e.id === 'string' && e.id && ['goal','sub','injury','card','note'].includes(e.kind)).map(e => { const out = { id: e.id, kind: e.kind }; const minute = cleanMinuteValue(e.minute); if (minute !== undefined) out.minute = minute; for (const k of ['playerId','playerName','inId','inName','outId','outName','detail']) if (typeof e[k] === 'string' && e[k]) out[k] = e[k]; return out; }) : [];
+  const cleanMinutesRecord = v => { const out = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, val] of Object.entries(v)) { const n = cleanMinuteValue(val); if (typeof k === 'string' && k && n !== undefined) out[k] = n; } return out; };
+  const cleanStringRecord = v => { const out = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, val] of Object.entries(v)) if (typeof k === 'string' && k && typeof val === 'string' && val) out[k] = val; return out; };
+  const cleanMatch = m => ({ id: m.id, opponent: m.opponent, date: typeof m.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : undefined, homeGoals: Array.isArray(m.homeGoals) ? m.homeGoals.map(cleanGoal) : [], awayGoals: Array.isArray(m.awayGoals) ? m.awayGoals.map(cleanGoal) : [], presentIds: cleanIds(m.presentIds), absentIds: cleanIds(m.absentIds), events: cleanEvents(m.events), minutes: cleanMinutesRecord(m.minutes), lineup: cleanStringRecord(m.lineup) });
+  const cleanSchedule = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) return null; return { id: x.id, date: x.date, kind: x.kind === 'match' ? 'match' : 'training', title: typeof x.title === 'string' ? x.title : '', opponent: typeof x.opponent === 'string' ? x.opponent : '', field: typeof x.field === 'string' ? x.field : '', time: typeof x.time === 'string' ? x.time : '', note: typeof x.note === 'string' ? x.note : '' }; };
+  const cleanFavorite = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.name !== 'string' || !x.name) return null; return { id: x.id, name: x.name, drillIds: cleanIds(x.drillIds), minutes: cleanMinuteValue(x.minutes) ?? 0, theme: typeof x.theme === 'string' ? x.theme : '', createdAt: typeof x.createdAt === 'string' ? x.createdAt : undefined }; };
+  const cleanChallenge = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.date !== 'string' || !x.date || typeof x.playerId !== 'string' || !x.playerId) return null; return { id: x.id, date: x.date, playerId: x.playerId, playerName: typeof x.playerName === 'string' ? x.playerName : '', drillId: typeof x.drillId === 'string' ? x.drillId : '', drillName: typeof x.drillName === 'string' ? x.drillName : '', done: Boolean(x.done) }; };
+  const readSyncList = (key, cleaner) => { try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v.map(cleaner).filter(Boolean) : []; } catch { return []; } };
+  const cleanSyncList = (value, cleaner) => Array.isArray(value) ? value.map(cleaner).filter(Boolean) : [];
   const cleanAttendance = a => ({ id: a.id, date: a.date, kind: a.kind === 'match' ? 'match' : 'training', presentIds: cleanIds(a.presentIds), absentIds: cleanIds(a.absentIds), label: typeof a.label === 'string' ? a.label : undefined });
   const buildRoster = () => { rosterEl.replaceChildren(); for (const player of profiles()) { const node = element('option'); node.value = player.name; rosterEl.append(node); } };
   buildRoster();
@@ -72,7 +86,7 @@
         const base = presenceTouched ? presentIds : list.map(p => p.id);
         absentIds = absentIds.filter(x => x !== player.id);
         presentIds = base.includes(player.id) ? base.filter(x => x !== player.id) : [...base, player.id];
-        presenceTouched = true; status.textContent = ''; renderAttendance(); renderPickers();
+        presenceTouched = true; status.textContent = ''; renderAttendance(); renderPickers(); updateFairAlert();
       });
       const absentBtn = element('button', 'Absent'); absentBtn.type = 'button';
       absentBtn.setAttribute('aria-pressed', String(absent.has(player.id)));
@@ -80,18 +94,198 @@
         const base = presenceTouched ? presentIds : list.map(p => p.id);
         presentIds = base.filter(x => x !== player.id);
         absentIds = absentIds.includes(player.id) ? absentIds.filter(x => x !== player.id) : [...absentIds, player.id];
-        presenceTouched = true; status.textContent = ''; renderAttendance(); renderPickers();
+        presenceTouched = true; status.textContent = ''; renderAttendance(); renderPickers(); updateFairAlert();
       });
       row.append(presentBtn, absentBtn);
       wrap.append(row);
     }
   };
+  // ---------- Composition, temps de jeu, remplacements, voix, ligne du temps ----------
+  const lineupPositions = ['Gardien', 'Défense', 'Milieu', 'Attaque', 'Banc'];
+  const playerById = id => profiles().find(p => p.id === id) || null;
+  const eventText = e => {
+    const min = e.minute !== undefined && e.minute !== null && e.minute !== '' ? `${e.minute}e · ` : '';
+    if (e.kind === 'goal') return `${min}But · ${e.scorer || e.playerName || 'Buteur non indiqué'}${e.assist ? ` · passe ${e.assist}` : ''}`;
+    if (e.kind === 'sub') return `${min}Remplacement · ${e.outName || e.playerName || 'Joueur'} → ${e.inName || 'Entrant'}`;
+    if (e.kind === 'injury') return `${min}Blessure · ${e.playerName || 'Joueur'}${e.detail ? ` · ${e.detail}` : ''}`;
+    if (e.kind === 'card') return `${min}Carton · ${e.playerName || 'Joueur'}${e.detail ? ` · ${e.detail}` : ''}`;
+    return `${min}${e.detail || e.playerName || 'Note'}`;
+  };
+  function timelineForMatch(match, goalsOverride = null) {
+    const goals = goalsOverride || match?.homeGoals || [];
+    const entries = [];
+    goals.forEach((g, i) => { if (g && g.minute !== undefined && g.minute !== null && g.minute !== '') entries.push({ kind: 'goal', minute: g.minute, scorer: g.scorer, assist: g.assist, _order: i, text: eventText({ kind: 'goal', minute: g.minute, scorer: g.scorer, assist: g.assist }) }); });
+    (match?.events || []).forEach((e, i) => entries.push({ ...e, _order: 1000 + i, text: eventText(e) }));
+    entries.sort((a, b) => ((a.minute ?? 999) - (b.minute ?? 999)) || (a._order - b._order));
+    return entries;
+  }
+  function fillPlayerSelect(select, selected = '') {
+    if (!select) return;
+    const current = select.value || selected;
+    select.replaceChildren();
+    const empty = element('option', 'Choisir'); empty.value = ''; select.append(empty);
+    for (const player of profiles()) { const opt = element('option', player.name); opt.value = player.id; select.append(opt); }
+    if ([...select.options].some(o => o.value === current)) select.value = current;
+  }
+  function updateFairAlert() {
+    const alertEl = el('fair-alert'); if (!alertEl) return;
+    const present = effectivePresentIds().map(playerById).filter(Boolean);
+    const played = present.filter(pl => (minutesPlayed[pl.id] || 0) > 0);
+    if (!present.length || !played.length) { alertEl.textContent = ''; return; }
+    const max = Math.max(...played.map(pl => minutesPlayed[pl.id] || 0));
+    const low = present.filter(pl => max - (minutesPlayed[pl.id] || 0) >= 10);
+    alertEl.textContent = low.length ? `Temps équitable : ${low.map(pl => pl.name).join(', ')} ${low.length === 1 ? 'reste' : 'restent'} en retard de jeu — pense à les faire entrer.` : '';
+  }
+  function renderLineup() {
+    const wrap = el('lineup-rows'); if (!wrap) return;
+    const list = profiles();
+    const emptyEl = el('lineup-empty'); if (emptyEl) emptyEl.hidden = list.length > 0;
+    wrap.replaceChildren();
+    for (const player of list) {
+      const box = element('div'); box.className = 'lineup-player';
+      const head = element('div'); head.className = 'lineup-player-head'; head.append(photoNode(player), element('span', player.name)); box.append(head);
+      const label = element('label', 'Poste');
+      const select = element('select'); select.setAttribute('aria-label', `Poste de ${player.name}`);
+      for (const pos of ['', ...lineupPositions]) { const opt = element('option', pos || 'Choisir'); opt.value = pos; select.append(opt); }
+      select.value = lineup[player.id] || '';
+      select.addEventListener('change', () => { if (select.value) lineup[player.id] = select.value; else delete lineup[player.id]; status.textContent = ''; });
+      label.append(select); box.append(label); wrap.append(box);
+    }
+  }
+  function renderMinutes() {
+    const wrap = el('minutes-rows'); if (!wrap) return;
+    wrap.replaceChildren();
+    for (const player of profiles()) {
+      const box = element('div'); box.className = 'minute-player';
+      const head = element('div'); head.className = 'lineup-player-head'; head.append(photoNode(player), element('span', player.name)); box.append(head);
+      const label = element('label', 'Minutes jouées');
+      const input = element('input'); input.type = 'number'; input.min = '0'; input.max = '999'; input.inputMode = 'numeric'; input.placeholder = '0';
+      input.value = minutesPlayed[player.id] ?? '';
+      input.setAttribute('aria-label', `Minutes jouées de ${player.name}`);
+      input.addEventListener('input', () => { const n = cleanMinuteValue(input.value); if (n === undefined) delete minutesPlayed[player.id]; else minutesPlayed[player.id] = n; updateFairAlert(); });
+      label.append(input); box.append(label); wrap.append(box);
+    }
+  }
+  function renderTimeline() {
+    const listEl = el('timeline-list'); if (!listEl) return;
+    listEl.replaceChildren();
+    const entries = timelineForMatch({ homeGoals: collect(home, goalCount(homeScore)), events: matchEvents });
+    const emptyEl = el('timeline-empty'); if (emptyEl) emptyEl.hidden = entries.length > 0;
+    for (const entry of entries) {
+      const li = element('li'); li.append(element('span', entry.text));
+      if (entry.id && entry.kind !== 'goal') { const btn = element('button', 'Retirer'); btn.type = 'button'; btn.dataset.eventId = entry.id; btn.setAttribute('aria-label', `Retirer : ${entry.text}`); li.append(btn); }
+      listEl.append(li);
+    }
+  }
+  function renderMatchExtras() { renderLineup(); renderMinutes(); fillPlayerSelect(el('sub-out')); fillPlayerSelect(el('sub-in')); fillPlayerSelect(el('event-player')); renderTimeline(); updateFairAlert(); }
+  el('timeline-list')?.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-event-id]'); if (!btn) return;
+    matchEvents = matchEvents.filter(ev => ev.id !== btn.dataset.eventId);
+    renderTimeline(); const st = el('event-status'); if (st) st.textContent = 'Événement retiré de la ligne du temps.';
+  });
+  el('sub-add')?.addEventListener('click', () => {
+    const outId = el('sub-out')?.value || '', inId = el('sub-in')?.value || '';
+    const st = el('sub-status');
+    if (!outId || !inId) { if (st) st.textContent = 'Choisis le joueur qui sort et celui qui entre.'; return; }
+    if (outId === inId) { if (st) st.textContent = 'Le joueur qui sort et celui qui entre doivent être différents.'; return; }
+    const outP = playerById(outId), inP = playerById(inId);
+    const ev = { id: crypto.randomUUID(), kind: 'sub', outId, outName: outP?.name || '', inId, inName: inP?.name || '' };
+    const minute = cleanMinuteValue(el('sub-minute')?.value); if (minute !== undefined) ev.minute = minute;
+    matchEvents.push(ev); renderTimeline();
+    if (st) st.textContent = `Remplacement noté : ${ev.outName} → ${ev.inName}. Le chrono du match continue.`;
+  });
+  el('event-add')?.addEventListener('click', () => {
+    const kind = el('event-kind')?.value || 'note';
+    const pid = el('event-player')?.value || '';
+    const detail = (el('event-detail')?.value || '').trim();
+    const st = el('event-status');
+    if (kind === 'note' && !detail) { if (st) st.textContent = 'Écris un détail pour la note.'; return; }
+    if (kind !== 'note' && !pid) { if (st) st.textContent = 'Choisis le joueur concerné.'; return; }
+    const pl = pid ? playerById(pid) : null;
+    const ev = { id: crypto.randomUUID(), kind, playerId: pid, playerName: pl?.name || '', detail };
+    const minute = cleanMinuteValue(el('event-minute')?.value); if (minute !== undefined) ev.minute = minute;
+    matchEvents.push(ev); renderTimeline();
+    if (st) st.textContent = 'Événement ajouté à la ligne du temps.';
+  });
+  // Saisie vocale / phrase tapée
+  const normalizeVoice = txt => String(txt || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr-CA');
+  const escapeRegExp = txt => String(txt).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  function findVoicePlayer(normText) {
+    const list = profiles();
+    const byFull = [...list].sort((a, b) => normalizeVoice(b.name).length - normalizeVoice(a.name).length)
+      .find(pl => normalizeVoice(pl.name) && normText.includes(normalizeVoice(pl.name)));
+    if (byFull) return byFull;
+    for (const pl of list) {
+      const first = normalizeVoice(pl.name).split(/\s+/)[0];
+      if (first && first.length >= 3 && new RegExp(`(^|\\s|,|\\.)${escapeRegExp(first)}($|\\s|,|\\.)`).test(normText)) {
+        const rivals = list.filter(q => normalizeVoice(q.name).split(/\s+/)[0] === first);
+        if (rivals.length === 1) return pl;
+      }
+    }
+    return null;
+  }
+  function cleanVoiceSegment(seg) {
+    return seg.replace(/\b\d{1,3}\s*e(?:\s*minute)?\b/g, ' ').replace(/\bminute\s*\d{1,3}\b/g, ' ').replace(/\s+/g, ' ').trim().replace(/^[\s,:-]+|[\s,:-]+$/g, '');
+  }
+  function parseVoicePhrase(raw) {
+    const text = normalizeVoice(raw).replace(/\s+/g, ' ').trim();
+    const mm = text.match(/(?:a la\s*)?(\d{1,3})\s*e(?:\s*minute)?\b/) || text.match(/minute\s*(\d{1,3})/) || text.match(/(\d{1,3})\s*minute/);
+    const minute = mm ? cleanMinuteValue(mm[1]) : undefined;
+    const butPos = text.search(/\bbut\b/);
+    const passePos = text.search(/\bpasse\b/);
+    if (butPos < 0) return { minute };
+    let scorerSeg = '', assistSeg = '';
+    if (passePos > butPos) { scorerSeg = text.slice(butPos + 3, passePos); assistSeg = text.slice(passePos + 6); }
+    else if (passePos >= 0) { assistSeg = text.slice(passePos + 6, butPos); scorerSeg = text.slice(butPos + 3); }
+    else scorerSeg = text.slice(butPos + 3);
+    const scorerP = findVoicePlayer(cleanVoiceSegment(scorerSeg));
+    const assistP = assistSeg ? findVoicePlayer(cleanVoiceSegment(assistSeg)) : null;
+    return { minute, scorer: scorerP?.name || '', assist: assistP?.name || '' };
+  }
+  function applyVoiceText(raw) {
+    const st = el('voice-status');
+    const parsed = parseVoicePhrase(raw);
+    if (!parsed.scorer) { if (st) st.textContent = 'Je n’ai pas reconnu le buteur. Dis « but Théo, passe Lyam » avec un nom de joueur du profil.'; return false; }
+    const goals = collect(home, goalCount(homeScore));
+    const goal = { scorer: parsed.scorer, assist: parsed.assist || '' };
+    if (parsed.minute !== undefined) goal.minute = parsed.minute;
+    goals.push(goal);
+    homeScore.value = String(goals.length);
+    loadRows(home, goals);
+    updateScore('home', homeScore, home, team);
+    renderTimeline();
+    if (st) st.textContent = `But noté : ${goal.scorer}${goal.assist ? `, passe ${goal.assist}` : ''}${goal.minute !== undefined ? `, ${goal.minute}e` : ''}.`;
+    return true;
+  }
+  let voiceRecognition = null, voiceListening = false;
+  function setVoiceListening(on) {
+    voiceListening = on;
+    const btn = el('voice-toggle');
+    if (btn) { btn.textContent = on ? '⏹ Arrêter' : '🎙 Parler'; btn.setAttribute('aria-pressed', String(on)); }
+  }
+  el('voice-apply')?.addEventListener('click', () => { const t = el('voice-text')?.value || ''; if (applyVoiceText(t)) el('voice-text').value = ''; });
+  el('voice-toggle')?.addEventListener('click', () => {
+    const st = el('voice-status');
+    if (voiceListening) { try { voiceRecognition?.stop(); } catch {} setVoiceListening(false); return; }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) { if (st) st.textContent = 'Saisie vocale non disponible dans ce navigateur : tape la phrase « but Théo, passe Lyam » ci-dessous.'; return; }
+    try {
+      voiceRecognition = new SR();
+      voiceRecognition.lang = 'fr-CA'; voiceRecognition.interimResults = false; voiceRecognition.continuous = false;
+      voiceRecognition.onresult = e => { const txt = e.results?.[0]?.[0]?.transcript || ''; const input = el('voice-text'); if (input) input.value = txt; if (txt) applyVoiceText(txt); };
+      voiceRecognition.onerror = e => { if (st) st.textContent = `Micro non disponible (${e.error || 'erreur'}) : tape la phrase ci-dessous.`; };
+      voiceRecognition.onend = () => setVoiceListening(false);
+      voiceRecognition.start(); setVoiceListening(true);
+      if (st) st.textContent = 'Écoute en cours… dis « but Théo, passe Lyam ».';
+    } catch { if (st) st.textContent = 'Saisie vocale impossible ici : tape la phrase ci-dessous.'; setVoiceListening(false); }
+  });
   // ---------- Goal rows & photo picker ----------
   function refreshRowSummary(row) {
     const s = row.querySelector('.goal-summary-text'); if (!s) return;
     const scorer = row.querySelector('[name=scorer]')?.value.trim() || '—';
     const assist = row.querySelector('[name=assist]')?.value.trim() || '—';
-    s.textContent = `Buteur : ${scorer} · Passeur : ${assist}`;
+    const minute = row.querySelector('[name=minute]')?.value.trim();
+    s.textContent = `Buteur : ${scorer} · Passeur : ${assist}${minute ? ` · Minute : ${minute}e` : ''}`;
   }
   function renderPickers() {
     const rowsEl = home.querySelector('.rows');
@@ -141,6 +335,10 @@
       input.addEventListener('input', () => { refreshRowSummary(row); renderPickers(); });
       wrapper.append(input); manual.append(wrapper);
     }
+    const minuteWrap = element('label', 'Minute du but');
+    const minuteInput = element('input'); minuteInput.name = 'minute'; minuteInput.type = 'number'; minuteInput.min = '0'; minuteInput.max = '120'; minuteInput.inputMode = 'numeric'; minuteInput.placeholder = 'ex. 23';
+    minuteInput.addEventListener('input', () => { refreshRowSummary(row); renderTimeline(); });
+    minuteWrap.append(minuteInput); manual.append(minuteWrap);
     row.append(manual);
     return row;
   };
@@ -367,22 +565,24 @@
     } catch {}
   });
   // ---------- Collect / load / clear / edit ----------
-  const collect = (section, n) => Array.from(section.querySelector('.rows').children).slice(0, n).map(row => ({ scorer: row.querySelector('[name=scorer]').value.trim(), assist: row.querySelector('[name=assist]').value.trim() }));
+  const collect = (section, n) => Array.from(section.querySelector('.rows').children).slice(0, n).map(row => { const g = { scorer: row.querySelector('[name=scorer]').value.trim(), assist: row.querySelector('[name=assist]').value.trim() }; const minute = cleanMinuteValue(row.querySelector('[name=minute]')?.value); if (minute !== undefined) g.minute = minute; return g; });
   const loadRows = (section, goals) => {
     section.querySelector('.rows').replaceChildren();
     updateRows(section, goals.length);
     Array.from(section.querySelector('.rows').children).forEach((row, i) => {
       row.querySelector('[name=scorer]').value = goals[i].scorer;
       row.querySelector('[name=assist]').value = goals[i].assist;
+      const minuteInput = row.querySelector('[name=minute]'); if (minuteInput) minuteInput.value = goals[i].minute ?? '';
     });
-    refreshAllSummaries(); renderPickers();
+    refreshAllSummaries(); renderPickers(); renderTimeline();
   };
   const clear = () => {
     editing = null; form.reset(); save.textContent = 'Enregistrer le match'; cancel.hidden = true;
     homeScore.value = '0'; awayScore.value = '0';
     dateInput.value = todayISO();
     presentIds = []; absentIds = []; presenceTouched = false;
-    loadRows(home, []); updateScore('home', homeScore, home, team); updateOpponent(); renderAttendance(); setPickerField('scorer'); clearClock(); error.textContent = '';
+    lineup = {}; minutesPlayed = {}; matchEvents = [];
+    loadRows(home, []); updateScore('home', homeScore, home, team); updateOpponent(); renderAttendance(); renderMatchExtras(); setPickerField('scorer'); clearClock(); error.textContent = '';
   };
   cancel.addEventListener('click', () => { clear(); status.textContent = ''; opponent.focus(); });
   const edit = (m) => {
@@ -393,7 +593,8 @@
     absentIds = cleanIds(m.absentIds);
     presentIds = (m.presentIds && m.presentIds.length) ? cleanIds(m.presentIds) : list.filter(p => !absentIds.includes(p.id)).map(p => p.id);
     presenceTouched = true;
-    loadRows(home, m.homeGoals); updateScore('home', homeScore, home, team); updateOpponent(); renderAttendance();
+    const cleanM = cleanMatch(m); lineup = { ...cleanM.lineup }; minutesPlayed = { ...cleanM.minutes }; matchEvents = cleanM.events.map(e => ({ ...e }));
+    loadRows(home, cleanM.homeGoals); updateScore('home', homeScore, home, team); updateOpponent(); renderAttendance(); renderMatchExtras();
     save.textContent = 'Enregistrer les modifications'; cancel.hidden = false; opponent.focus();
   };
   // ---------- Sheet image export ----------
@@ -403,17 +604,20 @@
     homeGoals: collect(home, goalCount(homeScore)),
     awayGoals: Array.from({ length: goalCount(awayScore) }, () => ({ scorer: '', assist: '' })),
     presentIds: effectivePresentIds(),
-    absentIds: profiles().filter(p => absentIds.includes(p.id)).map(p => p.id)
+    absentIds: profiles().filter(p => absentIds.includes(p.id)).map(p => p.id),
+    events: cleanEvents(matchEvents), minutes: cleanMinutesRecord(minutesPlayed), lineup: cleanStringRecord(lineup)
   });
   function matchSheetImage(match) {
     const byId = new Map(profiles().map(p => [p.id, p.name]));
     const presentNames = (match.presentIds || []).map(id => byId.get(id)).filter(Boolean);
     const absentNames = (match.absentIds || []).map(id => byId.get(id)).filter(Boolean);
     const canvas = document.createElement('canvas');
-    canvas.width = 1080; canvas.height = 1350;
+    const timeline = timelineForMatch(match);
+    const minuteLines = Object.entries(match.minutes || {}).map(([id, mins]) => ({ name: byId.get(id) || id, mins })).filter(x => x.mins !== undefined);
+    canvas.width = 1080; canvas.height = 1350 + Math.max(0, (timeline.length + minuteLines.length - 5) * 56);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    ctx.fillStyle = '#171315'; ctx.fillRect(0, 0, 1080, 1350);
+    ctx.fillStyle = '#171315'; ctx.fillRect(0, 0, 1080, canvas.height);
     ctx.fillStyle = '#B71935'; ctx.fillRect(0, 0, 1080, 18);
     ctx.fillStyle = '#FFDB8C'; ctx.font = '800 34px system-ui, sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('SOCCER HAUTE-SAINT-CHARLES', 540, 90);
@@ -446,9 +650,21 @@
     let y = scorersY + 65;
     if (!match.homeGoals.length) { y = wrapLeft('Aucun but HSC enregistré.', 80, y, 920, 56); }
     match.homeGoals.forEach((goal, i) => {
-      const line = `${i + 1}. ${goal.scorer || 'Buteur non indiqué'}${goal.assist ? `  ·  Passe : ${goal.assist}` : ''}`;
+      const line = `${i + 1}. ${goal.minute !== undefined && goal.minute !== null && goal.minute !== '' ? `${goal.minute}e · ` : ''}${goal.scorer || 'Buteur non indiqué'}${goal.assist ? `  ·  Passe : ${goal.assist}` : ''}`;
       y = wrapLeft(line, 80, y, 920, 56);
     });
+    if (timeline.length) {
+      y += 36;
+      ctx.fillStyle = '#FFDB8C'; ctx.font = '800 40px system-ui, sans-serif'; ctx.fillText('Ligne du temps', 80, y); y += 58;
+      ctx.font = '600 34px system-ui, sans-serif'; ctx.fillStyle = '#FFFFFF';
+      for (const entry of timeline) y = wrapLeft(entry.text, 80, y, 920, 52);
+    }
+    if (minuteLines.length) {
+      y += 28;
+      ctx.fillStyle = '#FFDB8C'; ctx.font = '800 40px system-ui, sans-serif'; ctx.fillText('Minutes jouées', 80, y); y += 58;
+      ctx.font = '600 34px system-ui, sans-serif'; ctx.fillStyle = '#FFFFFF';
+      for (const line of minuteLines) y = wrapLeft(`${line.name} : ${line.mins} min`, 80, y, 920, 52);
+    }
     y += 36;
     ctx.fillStyle = '#FFDB8C'; ctx.font = '800 40px system-ui, sans-serif'; ctx.fillText('Présences', 80, y); y += 58;
     ctx.font = '600 34px system-ui, sans-serif'; ctx.fillStyle = '#FFFFFF';
@@ -460,6 +676,70 @@
       const a = document.createElement('a');
       a.href = url;
       a.download = `feuille-match-hsc-${(match.date || 'match').replace(/[^0-9-]/g, '') || 'match'}.png`;
+      document.body.appendChild(a); a.click(); a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 4000);
+    }, 'image/png');
+  }
+  function trainingSummaryFor(playerId) {
+    let logs = [];
+    try { const v = JSON.parse(localStorage.getItem(progressKey) || '{"logs":[]}'); logs = Array.isArray(v?.logs) ? v.logs : (Array.isArray(v) ? v : []); } catch { logs = []; }
+    const mine = logs.filter(x => Array.isArray(x.players) && x.players.includes(playerId));
+    const totalMin = mine.reduce((a, x) => a + (Number(x.minutes) || 0), 0);
+    const drillsSeen = [];
+    for (const log of mine) for (const nm of (Array.isArray(log.drillNames) ? log.drillNames : [])) if (nm && !drillsSeen.includes(nm)) drillsSeen.push(nm);
+    const since = new Date(); since.setDate(since.getDate() - 27);
+    const sinceISO = since.getFullYear() + '-' + String(since.getMonth() + 1).padStart(2, '0') + '-' + String(since.getDate()).padStart(2, '0');
+    const recent = mine.filter(x => typeof x.date === 'string' && x.date >= sinceISO);
+    const recentMin = recent.reduce((a, x) => a + (Number(x.minutes) || 0), 0);
+    return { sessions: mine.length, totalMin, recentSessions: recent.length, recentMin, drillsSeen: drillsSeen.slice(0, 6) };
+  }
+  function parentSummaryImage(match, player) {
+    const m = cleanMatch(match);
+    let goals = 0, assists = 0;
+    for (const g of m.homeGoals) { if (nameKey(g.scorer) === nameKey(player.name)) goals++; if (nameKey(g.assist) === nameKey(player.name)) assists++; }
+    const mins = m.minutes[player.id] ?? 0;
+    const train = trainingSummaryFor(player.id);
+    const canvas = document.createElement('canvas'); canvas.width = 1080; canvas.height = 1350;
+    const ctx = canvas.getContext('2d'); if (!ctx) return;
+    ctx.fillStyle = '#171315'; ctx.fillRect(0, 0, 1080, 1350);
+    ctx.fillStyle = '#B71935'; ctx.fillRect(0, 0, 1080, 18);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#FFDB8C'; ctx.font = '800 34px system-ui, sans-serif';
+    ctx.fillText('SOCCER HAUTE-SAINT-CHARLES', 540, 90);
+    ctx.fillStyle = '#FFFFFF'; ctx.font = '900 64px system-ui, sans-serif';
+    ctx.fillText(player.name.toUpperCase(), 540, 185);
+    ctx.font = '700 36px system-ui, sans-serif'; ctx.fillStyle = '#FFE9EC';
+    ctx.fillText(`Résumé du match · ${fmtDate(m.date) || 'Match'}`, 540, 245);
+    ctx.font = '600 38px system-ui, sans-serif'; ctx.fillStyle = '#FFFFFF';
+    ctx.fillText(`${team} ${m.homeGoals.length} — ${m.awayGoals.length} ${m.opponent}`, 540, 310);
+    ctx.textAlign = 'left';
+    const wrapLeft = (text, x, startY, maxW, lineH) => { let yy = startY; let line = ''; for (const word of String(text).split(' ')) { const trial = line ? `${line} ${word}` : word; if (line && ctx.measureText(trial).width > maxW) { ctx.fillText(line, x, yy); yy += lineH; line = word; } else { line = trial; } } if (line) ctx.fillText(line, x, yy); return yy + lineH; };
+    const boxes = [['Buts', goals], ['Passes décisives', assists], ['Points', goals + assists], ['Minutes jouées', `${mins} min`]];
+    boxes.forEach(([label, value], i) => {
+      const bx = 80 + i * 235, by = 380;
+      ctx.fillStyle = '#2a1d24'; ctx.fillRect(bx, by, 215, 165);
+      ctx.strokeStyle = '#FFDB8C'; ctx.lineWidth = 3; ctx.strokeRect(bx, by, 215, 165);
+      ctx.textAlign = 'center'; ctx.fillStyle = '#FFDB8C'; ctx.font = '900 58px system-ui, sans-serif';
+      ctx.fillText(String(value), bx + 107, by + 78);
+      ctx.fillStyle = '#FFFFFF'; ctx.font = '700 24px system-ui, sans-serif';
+      ctx.fillText(label.toUpperCase(), bx + 107, by + 122);
+      ctx.textAlign = 'left';
+    });
+    let y = 635;
+    ctx.fillStyle = '#FFDB8C'; ctx.font = '800 40px system-ui, sans-serif'; ctx.fillText('Progrès récent', 80, y); y += 60;
+    ctx.fillStyle = '#FFFFFF'; ctx.font = '600 36px system-ui, sans-serif';
+    y = wrapLeft(`${train.recentSessions} séance(s) et ${train.recentMin} min d’entraînement dans les 4 dernières semaines · ${train.sessions} séance(s) suivie(s) au total.`, 80, y, 920, 54);
+    y += 24;
+    ctx.fillStyle = '#FFDB8C'; ctx.font = '800 40px system-ui, sans-serif'; ctx.fillText('Exercices faits', 80, y); y += 60;
+    ctx.fillStyle = '#FFFFFF'; ctx.font = '600 36px system-ui, sans-serif';
+    if (train.drillsSeen.length) { for (const nm of train.drillsSeen) y = wrapLeft(`· ${nm}`, 80, y, 920, 52); }
+    else y = wrapLeft('Les exercices des séances suivies dans l’app apparaîtront ici.', 80, y, 920, 52);
+    const slug = nameKey(player.name).replace(/[^a-z0-9]+/g, '-') || 'joueur';
+    canvas.toBlob(blob => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `resume-${slug}-${(m.date || 'match').replace(/[^0-9-]/g, '') || 'match'}.png`;
       document.body.appendChild(a); a.click(); a.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 4000);
     }, 'image/png');
@@ -481,8 +761,11 @@
       const payload = {
         schema: 'soccer-hsc-sync-v1', exportedAt: new Date().toISOString(),
         players: profiles().map(p => { const q = { id: p.id, name: p.name }; if (p.photoUrl) q.photoUrl = p.photoUrl; if (p.photoCutoutUrl) q.photoCutoutUrl = p.photoCutoutUrl; return q; }),
-        matches: read(),
-        attendance: readAttendance()
+        matches: read().map(cleanMatch),
+        attendance: readAttendance().map(cleanAttendance),
+        schedule: readSyncList(scheduleKey, cleanSchedule),
+        favorites: readSyncList(favoritesKey, cleanFavorite),
+        challenges: readSyncList(challengesKey, cleanChallenge)
       };
       const text = JSON.stringify(payload, null, 2);
       el('sync-text').value = text;
@@ -515,32 +798,48 @@
       const attMap = new Map(cleanAtt.map(a => [a.id, a]));
       const mergedAtt = [...cleanAtt, ...readAttendance().filter(a => !attMap.has(a.id))].slice(0, 160);
       localStorage.setItem(attendanceKey, JSON.stringify(mergedAtt));
-      buildRoster(); renderAttendance(); renderPickers(); refreshAllSummaries();
+      const cleanSched = cleanSyncList(parsed.schedule, cleanSchedule);
+      const cleanFavs = cleanSyncList(parsed.favorites, cleanFavorite);
+      const cleanChals = cleanSyncList(parsed.challenges, cleanChallenge);
+      const mergeById = (incoming, key, cleaner, limit) => [...incoming, ...readSyncList(key, cleaner).filter(x => !incoming.some(y => y.id === x.id))].slice(0, limit);
+      let extrasCount = 0;
+      if (Array.isArray(parsed.schedule)) { localStorage.setItem(scheduleKey, JSON.stringify(mergeById(cleanSched, scheduleKey, cleanSchedule, 200))); extrasCount += cleanSched.length; }
+      if (Array.isArray(parsed.favorites)) { localStorage.setItem(favoritesKey, JSON.stringify(mergeById(cleanFavs, favoritesKey, cleanFavorite, 100))); extrasCount += cleanFavs.length; }
+      if (Array.isArray(parsed.challenges)) { localStorage.setItem(challengesKey, JSON.stringify(mergeById(cleanChals, challengesKey, cleanChallenge, 300))); extrasCount += cleanChals.length; }
+      buildRoster(); renderAttendance(); renderMatchExtras(); renderPickers(); refreshAllSummaries();
       renderHistory(merged); renderLeaderboard();
-      syncStatus.textContent = `Import terminé : ${playerCount} joueur(s), ${cleanMatches.length} match(s), ${cleanAtt.length} présence(s).`;
+      syncStatus.textContent = `Import terminé : ${playerCount} joueur(s), ${cleanMatches.length} match(s), ${cleanAtt.length} présence(s), ${extrasCount} plan/favori/défi.`;
     } catch { syncStatus.textContent = 'Import impossible : colle un JSON soccer-hsc-sync-v1 valide.'; }
   });
   // ---------- History & save ----------
   const renderHistory = (matches) => {
     const list = el('matches'); list.replaceChildren(); el('history').hidden = matches.length === 0;
     const byId = new Map(profiles().map(p => [p.id, p.name]));
-    for (const m of matches) {
+    for (const rawM of matches) { const m = cleanMatch(rawM);
       const details = element('details');
       const dateText = m.date ? ` · ${fmtDate(m.date)}` : '';
       details.append(element('summary', `${team} ${m.homeGoals.length}–${m.awayGoals.length} ${m.opponent}${dateText}`));
       if (m.homeGoals.length) {
         const rows = element('ol');
-        for (const g of m.homeGoals) rows.append(element('li', (g.scorer || 'Buteur non indiqué') + (g.assist ? ' · Passe : ' + g.assist : '')));
+        for (const g of m.homeGoals) rows.append(element('li', (g.minute !== undefined ? `${g.minute}e · ` : '') + (g.scorer || 'Buteur non indiqué') + (g.assist ? ' · Passe : ' + g.assist : '')));
         details.append(element('h3', team), rows);
       }
       if ((m.presentIds && m.presentIds.length) || (m.absentIds && m.absentIds.length)) {
         const names = ids => (ids || []).map(id => byId.get(id)).filter(Boolean).join(', ') || '—';
         details.append(element('p', `Présents : ${names(m.presentIds)} · Absents : ${names(m.absentIds)}`));
       }
+      const lineupParts = ['Gardien', 'Défense', 'Milieu', 'Attaque', 'Banc'].map(pos => { const names = Object.entries(m.lineup || {}).filter(([, v]) => v === pos).map(([id]) => byId.get(id)).filter(Boolean); return names.length ? `${pos} : ${names.join(', ')}` : ''; }).filter(Boolean);
+      if (lineupParts.length) details.append(element('p', `Composition : ${lineupParts.join(' · ')}`));
+      const timeline = timelineForMatch(m);
+      if (timeline.length) { const tl = element('ol'); for (const entry of timeline) tl.append(element('li', entry.text)); details.append(element('h3', 'Ligne du temps'), tl); }
+      const minuteParts = Object.entries(m.minutes || {}).map(([id, mins]) => `${byId.get(id) || id} : ${mins} min`);
+      if (minuteParts.length) details.append(element('p', `Minutes jouées : ${minuteParts.join(' · ')}`));
       const actions = element('div'); actions.className = 'match-history-actions';
       const button = element('button', 'Modifier'); button.type = 'button'; button.addEventListener('click', () => edit(m));
       const sheetBtn = element('button', 'Image à partager'); sheetBtn.type = 'button'; sheetBtn.addEventListener('click', () => matchSheetImage(m));
       actions.append(button, sheetBtn);
+      const presentSet = new Set(cleanIds(m.presentIds));
+      for (const pl of profiles().filter(x => presentSet.has(x.id))) { const pb = element('button', `Résumé · ${pl.name}`); pb.type = 'button'; pb.addEventListener('click', () => parentSummaryImage(m, pl)); actions.append(pb); }
       details.append(actions); list.append(details);
     }
   };
@@ -558,7 +857,7 @@
       const date = /^\d{4}-\d{2}-\d{2}$/.test(dateInput.value) ? dateInput.value : todayISO();
       const present = effectivePresentIds();
       const absent = profiles().filter(p => absentIds.includes(p.id)).map(p => p.id);
-      const m = { id: editing || crypto.randomUUID(), opponent: name, date, homeGoals: collect(home, goalCount(homeScore)), awayGoals, presentIds: present, absentIds: absent };
+      const m = cleanMatch({ id: editing || crypto.randomUUID(), opponent: name, date, homeGoals: collect(home, goalCount(homeScore)), awayGoals, presentIds: present, absentIds: absent, events: matchEvents, minutes: minutesPlayed, lineup });
       if (idx === -1) matches.unshift(m); else matches[idx] = m;
       localStorage.setItem(storageKey, JSON.stringify(matches));
       writeAttendanceEntry({ id: `match-${m.id}`, date, kind: 'match', presentIds: present, absentIds: absent, label: `c. ${name}` });
@@ -566,6 +865,6 @@
     renderHistory(matches); renderLeaderboard(); clear(); status.textContent = wasEditing ? 'Match mis à jour.' : 'Match enregistré.';
   });
   dateInput.value = todayISO();
-  renderAttendance();
+  renderAttendance(); renderMatchExtras();
   try { const ms = read(); renderHistory(ms); renderLeaderboard(); } catch { error.textContent = 'Les matchs enregistrés dans ce navigateur ne sont pas accessibles.'; }
 })();
