@@ -5,10 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Match · Soccer Haute-Saint-Charles</title>
   <link rel="stylesheet" href="assets/match.css?v=lot3">
+  <link rel="stylesheet" href="assets/lot50.css?v=lot50">
   <link rel="stylesheet" href="assets/player-match-stats.css?v=stats75">
-  <script src="assets/players.js?v=ten1" defer></script>
-  <script src="assets/player-match-stats.js?v=ten1" defer></script>
-  <script src="assets/match.js?v=lot3" defer></script>
+  <script src="assets/players.js?v=lot50" defer></script>
+  <script src="assets/player-match-stats.js?v=lot50" defer></script>
+  <script src="assets/match.js?v=lot50" defer></script>
+  <script src="assets/lot50.js?v=lot50" defer></script>
 </head>
 <body>
 <main>
@@ -120,6 +122,7 @@
     <div class="controls"><button id="save-match" type="submit">Enregistrer le match</button><button id="sheet-current" type="button">Image de la feuille</button><button id="cancel-edit" type="button" hidden>Annuler</button></div>
     <p id="match-status" role="status"></p>
   </form>
+  <div data-l50-mount="match"></div>
   <section id="leaderboard" class="team-leaderboard" aria-label="Classement des buteurs et passeurs">
     <div class="leaderboard-head"><h2>Classement HSC</h2><div class="leaderboard-tabs" role="group" aria-label="Tri du classement"><button type="button" data-lb="points" aria-pressed="true">Points</button><button type="button" data-lb="goals" aria-pressed="false">Buteurs</button><button type="button" data-lb="assists" aria-pressed="false">Passeurs</button></div></div>
     <div id="leaderboard-body"></div>

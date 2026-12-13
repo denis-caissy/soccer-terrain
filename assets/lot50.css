@@ -1,0 +1,53 @@
+/* Lot 50 — outils des 50 améliorations (miroir site de l'app v51) */
+html.lot50-text-grand{font-size:118%}
+html.lot50-text-tres{font-size:138%}
+html.lot50-text-grand body{font-size:1.13em}
+html.lot50-text-tres body{font-size:1.32em}
+.lot50-stack{display:grid;gap:14px;margin:18px 0}
+.lot50-stack>h2{font-size:1.35rem;margin:4px 0 0}
+.lot50-card{border:1px solid var(--border,var(--line,#8e777e));border-radius:16px;background:var(--panel,var(--surface,#2a2226));color:var(--text,#fffafa);padding:14px 16px;display:grid;gap:10px}
+.lot50-card h3{margin:0;font-size:1.05rem}
+.lot50-card p{margin:0}
+.lot50-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.lot50-grid label{display:grid;gap:5px;font-weight:700;font-size:.9rem}
+.lot50-card label{display:grid;gap:5px;font-weight:700;font-size:.9rem}
+.lot50-card input,.lot50-card select,.lot50-card textarea{width:100%;min-width:0;min-height:46px;border:1px solid var(--border,var(--line,#8e777e));border-radius:10px;background:var(--panel,var(--surface,#2a2226));color:var(--text,#fffafa);font:inherit;padding:9px 10px}
+.lot50-textarea{width:100%;border:1px solid var(--border,var(--line,#8e777e));border-radius:10px;background:transparent;color:inherit;font:inherit;padding:10px}
+.lot50-chips{display:flex;flex-wrap:wrap;gap:8px}
+.lot50-primary,.lot50-secondary{min-height:46px;padding:9px 15px;border:1px solid var(--border,var(--line,#8e777e));border-radius:11px;font:inherit;font-weight:750;cursor:pointer;background:var(--surface,var(--panel,#2a2226));color:var(--text,#fffafa)}
+.lot50-primary{background:#b71935;border-color:#b71935;color:#fff}
+.lot50-primary:disabled,.lot50-secondary:disabled{opacity:.5;cursor:default}
+.lot50-primary[aria-pressed="true"],.lot50-secondary[aria-pressed="true"]{outline:3px solid var(--gold,var(--focus,#ffdb8c));outline-offset:2px}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--gold,var(--focus,#ffdb8c));outline-offset:2px}
+.lot50-micro{font-size:.86rem;opacity:.88}
+.lot50-notice{border:1px solid var(--gold,var(--focus,#ffdb8c));border-radius:10px;padding:10px 12px;font-weight:700}
+.lot50-alert{border:1px solid #ed344c;border-radius:12px;padding:12px;display:grid;gap:10px}
+.lot50-list{margin:0;padding-left:22px;display:grid;gap:4px}
+.lot50-steps{margin:0;padding-left:24px;display:grid;gap:8px}
+.lot50-steps label{display:flex;gap:9px;align-items:flex-start;font-weight:650}
+.lot50-steps input[type="checkbox"]{width:24px;height:24px;min-height:24px;flex:none;margin-top:2px;accent-color:#b71935}
+.lot50-checks{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.lot50-checks label{display:flex;gap:9px;align-items:center;font-weight:650}
+.lot50-checks input[type="checkbox"]{width:24px;height:24px;min-height:24px;flex:none;accent-color:#b71935}
+.lot50-checkline{display:flex;gap:9px;align-items:center;font-weight:650}
+.lot50-checkline input[type="checkbox"]{width:24px;height:24px;min-height:24px;accent-color:#b71935}
+.lot50-bigcount{font-size:clamp(2rem,8vw,3.2rem);font-weight:900;line-height:1;text-align:center;font-variant-numeric:tabular-nums}
+.lot50-draw{width:100%;max-width:520px;height:auto;display:block;margin:auto;border-radius:12px;touch-action:none}
+.lot50-albumimg{width:100%;max-width:420px;height:auto;border-radius:12px;display:block}
+.lot50-filebtn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:9px 15px;border:1px solid var(--border,var(--line,#8e777e));border-radius:11px;cursor:pointer;font-weight:750}
+.lot50-playerpick{max-width:420px}
+.lot50-poster{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:10px}
+.lot50-poster figure{margin:0;display:grid;justify-items:center;gap:6px;text-align:center}
+.lot50-poster img{width:96px;height:96px;object-fit:cover;border-radius:50%}
+.lot50-poster figure>span{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;font-size:2.2rem;font-weight:900;background:#650d20;color:#fff}
+.lot50-poster figcaption{font-weight:750;overflow-wrap:anywhere}
+.lot50-pocket{position:fixed;inset:0;z-index:999;max-width:none;margin:0;border-radius:0;border:0;background:#151214;color:#fff8fa;display:grid;place-items:center;align-content:center;gap:14px;padding:24px;text-align:center}
+.lot50-pocket h3{font-size:1.6rem;margin:0}
+.lot50-print-cards{display:none}
+@media print{
+  body{background:#fff!important;color:#111!important}
+  body>*{display:none!important}
+  .lot50-print-cards{display:block!important;color:#111!important}
+  .lot50-print-cards section{border:1px solid #999;border-radius:8px;padding:10px;margin:0 0 10px;break-inside:avoid}
+  .lot50-print-cards h1{font-size:1.4rem}
+}

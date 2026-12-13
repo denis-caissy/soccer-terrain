@@ -11,6 +11,7 @@
   const objectivesKey = 'soccer-terrain.objectives.v1';
   const equipmentKey = 'soccer-terrain.equipment.v1';
   const undoKey = 'soccer-terrain.undo.v1';
+  const lot50Key = 'soccer-terrain.lot50.v1';
   const el = (id) => document.getElementById(id);
   const form = el('match-form'), opponent = el('opponent'), homeScore = el('home-score'), awayScore = el('away-score');
   const cancel = el('cancel-edit'), save = el('save-match'), status = el('match-status'), error = el('match-error');
@@ -37,7 +38,10 @@
   const cleanEvents = v => Array.isArray(v) ? v.filter(e => e && typeof e.id === 'string' && e.id && ['goal','sub','injury','card','note'].includes(e.kind)).map(e => { const out = { id: e.id, kind: e.kind }; const minute = cleanMinuteValue(e.minute); if (minute !== undefined) out.minute = minute; for (const k of ['playerId','playerName','inId','inName','outId','outName','detail']) if (typeof e[k] === 'string' && e[k]) out[k] = e[k]; return out; }) : [];
   const cleanMinutesRecord = v => { const out = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, val] of Object.entries(v)) { const n = cleanMinuteValue(val); if (typeof k === 'string' && k && n !== undefined) out[k] = n; } return out; };
   const cleanStringRecord = v => { const out = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, val] of Object.entries(v)) if (typeof k === 'string' && k && typeof val === 'string' && val) out[k] = val; return out; };
-  const cleanMatch = m => ({ id: m.id, opponent: m.opponent, date: typeof m.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : undefined, homeGoals: Array.isArray(m.homeGoals) ? m.homeGoals.map(cleanGoal) : [], awayGoals: Array.isArray(m.awayGoals) ? m.awayGoals.map(cleanGoal) : [], presentIds: cleanIds(m.presentIds), absentIds: cleanIds(m.absentIds), events: cleanEvents(m.events), minutes: cleanMinutesRecord(m.minutes), lineup: cleanStringRecord(m.lineup) });
+  const cleanNumTs = v => { const n = Number(v); return v !== '' && v != null && Number.isFinite(n) && n > 0 ? Math.round(n) : undefined; };
+  const cleanPreparedSubM = v => { if (!v || typeof v !== 'object' || typeof v.inId !== 'string' || !v.inId || typeof v.inName !== 'string' || !v.inName) return undefined; const o = { inId: v.inId, inName: v.inName }; if (typeof v.outId === 'string' && v.outId) o.outId = v.outId; if (typeof v.outName === 'string' && v.outName) o.outName = v.outName; return o; };
+  const cleanHighlightsM = v => Array.isArray(v) ? v.filter(h => h && typeof h.id === 'string' && h.id && typeof h.text === 'string' && h.text.trim()).slice(0, 200).map(h => { const o = { id: h.id, text: h.text.trim().slice(0, 300) }; const at = cleanNumTs(h.at); if (at !== undefined) o.at = at; const mn = cleanMinuteValue(h.minute); if (mn !== undefined) o.minute = mn; return o; }) : [];
+  const cleanMatch = m => { const o = { id: m.id, opponent: m.opponent, date: typeof m.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : undefined, homeGoals: Array.isArray(m.homeGoals) ? m.homeGoals.map(cleanGoal) : [], awayGoals: Array.isArray(m.awayGoals) ? m.awayGoals.map(cleanGoal) : [], presentIds: cleanIds(m.presentIds), absentIds: cleanIds(m.absentIds), events: cleanEvents(m.events), minutes: cleanMinutesRecord(m.minutes), lineup: cleanStringRecord(m.lineup) }; if (m.locked) o.locked = true; const la = cleanNumTs(m.lockedAt); if (la !== undefined) o.lockedAt = la; if (typeof m.mission === 'string' && m.mission.trim()) o.mission = m.mission.trim().slice(0, 200); if (typeof m.captainId === 'string' && m.captainId) o.captainId = m.captainId; if (typeof m.pinnedSetPieceId === 'string' && m.pinnedSetPieceId) o.pinnedSetPieceId = m.pinnedSetPieceId; const ps = cleanPreparedSubM(m.preparedSub); if (ps) o.preparedSub = ps; const bt = cleanStringRecord(m.benchTasks); if (Object.keys(bt).length) o.benchTasks = bt; const hm = cleanHighlightsM(m.highlightMoments); if (hm.length) o.highlightMoments = hm; return o; };
   const cleanSchedule = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) return null; return { id: x.id, date: x.date, kind: x.kind === 'match' ? 'match' : 'training', title: typeof x.title === 'string' ? x.title : '', opponent: typeof x.opponent === 'string' ? x.opponent : '', field: typeof x.field === 'string' ? x.field : '', time: typeof x.time === 'string' ? x.time : '', note: typeof x.note === 'string' ? x.note : '', weather: ['beau', 'pluie', 'orage', 'chaleur'].includes(x.weather) ? x.weather : undefined }; };
   const cleanFavorite = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.name !== 'string' || !x.name) return null; return { id: x.id, name: x.name, drillIds: cleanIds(x.drillIds), minutes: cleanMinuteValue(x.minutes) ?? 0, theme: typeof x.theme === 'string' ? x.theme : '', createdAt: typeof x.createdAt === 'string' ? x.createdAt : undefined }; };
   const cleanChallenge = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.date !== 'string' || !x.date || typeof x.playerId !== 'string' || !x.playerId) return null; return { id: x.id, date: x.date, playerId: x.playerId, playerName: typeof x.playerName === 'string' ? x.playerName : '', drillId: typeof x.drillId === 'string' ? x.drillId : '', drillName: typeof x.drillName === 'string' ? x.drillName : '', done: Boolean(x.done) }; };
@@ -50,6 +54,14 @@
   const readSyncList = (key, cleaner) => { try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v.map(cleaner).filter(Boolean) : []; } catch { return []; } };
   const cleanSyncList = (value, cleaner) => Array.isArray(value) ? value.map(cleaner).filter(Boolean) : [];
   const cleanAttendance = a => ({ id: a.id, date: a.date, kind: a.kind === 'match' ? 'match' : 'training', presentIds: cleanIds(a.presentIds), absentIds: cleanIds(a.absentIds), label: typeof a.label === 'string' ? a.label : undefined });
+  const cleanLot50EntryM = x => { if (!x || typeof x.id !== 'string' || !x.id) return null; const o = { id: x.id, date: typeof x.date === 'string' ? x.date : todayISO(), at: cleanNumTs(x.at) || Date.now() }; if (typeof x.playerId === 'string' && x.playerId) o.playerId = x.playerId; if (typeof x.playerName === 'string' && x.playerName) o.playerName = x.playerName; if (typeof x.kind === 'string' && x.kind) o.kind = x.kind; if (typeof x.text === 'string' && x.text) o.text = x.text.slice(0, 500); if (typeof x.photoUrl === 'string' && x.photoUrl.indexOf('data:image/') === 0 && x.photoUrl.length < 600000) o.photoUrl = x.photoUrl; if (typeof x.matchId === 'string' && x.matchId) o.matchId = x.matchId; const mn = cleanMinuteValue(x.minute); if (mn !== undefined) o.minute = mn; return o; };
+  const cleanLot50ListM = v => Array.isArray(v) ? v.map(cleanLot50EntryM).filter(Boolean).slice(0, 200) : [];
+  const cleanFormationM = x => { if (!x || typeof x.id !== 'string' || !x.id) return null; const o = { id: x.id, date: typeof x.date === 'string' ? x.date : todayISO(), formation: typeof x.formation === 'string' && x.formation ? x.formation : '2-3-1' }; if (typeof x.opponent === 'string' && x.opponent) o.opponent = x.opponent; if (typeof x.result === 'string' && x.result) o.result = x.result; if (typeof x.note === 'string' && x.note) o.note = x.note; o.lineupA = cleanIds(x.lineupA); o.lineupB = cleanIds(x.lineupB); return o; };
+  const cleanAnnotationM = x => x && typeof x.id === 'string' && x.id && typeof x.drillId === 'string' && x.drillId && typeof x.path === 'string' && x.path ? { id: x.id, drillId: x.drillId, path: x.path.slice(0, 20000), at: cleanNumTs(x.at) || Date.now() } : null;
+  const cleanLogisticsM = x => { if (!x || typeof x.id !== 'string' || !x.id) return null; const o = { id: x.id, date: typeof x.date === 'string' ? x.date : todayISO(), title: typeof x.title === 'string' && x.title ? x.title : 'Journée' }; for (const k of ['drivers', 'volunteers', 'meetingPoint', 'seats']) if (typeof x[k] === 'string' && x[k]) o[k] = x[k].slice(0, 300); return o; };
+  const cleanInventoryM = x => { if (!x || typeof x.id !== 'string' || !x.id) return null; const found = {}; if (x.found && typeof x.found === 'object') for (const [k, val] of Object.entries(x.found)) { const n = Number(val); if (Number.isFinite(n)) found[k] = Math.max(0, Math.round(n)); } return { id: x.id, date: typeof x.date === 'string' ? x.date : todayISO(), found, missing: cleanIds(x.missing) }; };
+  const cleanLot50 = v => { if (!v || typeof v !== 'object' || Array.isArray(v)) return null; const o = { positives: cleanLot50ListM(v.positives), journals: cleanLot50ListM(v.journals), badges: cleanLot50ListM(v.badges), formations: Array.isArray(v.formations) ? v.formations.map(cleanFormationM).filter(Boolean).slice(0, 80) : [], annotations: Array.isArray(v.annotations) ? v.annotations.map(cleanAnnotationM).filter(Boolean).slice(0, 60) : [], roles: cleanLot50ListM(v.roles), logistics: Array.isArray(v.logistics) ? v.logistics.map(cleanLogisticsM).filter(Boolean).slice(0, 60) : [], inventory: Array.isArray(v.inventory) ? v.inventory.map(cleanInventoryM).filter(Boolean).slice(0, 60) : [], precision: { teamA: 0, teamB: 0, rounds: 0 } }; if (v.precision && typeof v.precision === 'object') o.precision = { teamA: Math.max(0, Math.round(Number(v.precision.teamA) || 0)), teamB: Math.max(0, Math.round(Number(v.precision.teamB) || 0)), rounds: Math.max(0, Math.round(Number(v.precision.rounds) || 0)) }; const lw = cleanNumTs(v.lastWaterAt); if (lw !== undefined) o.lastWaterAt = lw; if (v.pocketLock) o.pocketLock = true; if (v.backup && typeof v.backup === 'object' && typeof v.backup.json === 'string') { const bat = cleanNumTs(v.backup.at); if (bat !== undefined) o.backup = { at: bat, json: v.backup.json.slice(0, 2000000) }; } return o; };
+  const readLot50RawM = () => { try { return JSON.parse(localStorage.getItem(lot50Key) || 'null'); } catch { return null; } };
 
   const validISODateM = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
   const matchDateISO = () => validISODateM(dateInput.value) ? dateInput.value : todayISO();
@@ -1065,7 +1077,7 @@
     try {
       const payload = {
         schema: 'soccer-hsc-sync-v1', exportedAt: new Date().toISOString(),
-        players: profiles().map(p => { const q = { id: p.id, name: p.name }; if (p.photoUrl) q.photoUrl = p.photoUrl; if (p.photoCutoutUrl) q.photoCutoutUrl = p.photoCutoutUrl; return q; }),
+        players: profiles().map(p => { const q = { id: p.id, name: p.name }; if (p.photoUrl) q.photoUrl = p.photoUrl; if (p.photoCutoutUrl) q.photoCutoutUrl = p.photoCutoutUrl; for (const k of ['strongFoot', 'skills', 'energyLevel', 'energyDate', 'returnStage', 'emergencyContact', 'jerseyNumber', 'laundryDone']) if (p[k] !== undefined) q[k] = p[k]; return q; }),
         matches: read().map(cleanMatch),
         attendance: readAttendance().map(cleanAttendance),
         schedule: readSyncList(scheduleKey, cleanSchedule),
@@ -1073,7 +1085,8 @@
         challenges: readSyncList(challengesKey, cleanChallenge),
         guests: readSyncList(guestsKey, cleanGuest),
         objectives: readSyncList(objectivesKey, cleanObjective),
-        equipment: cleanEquipmentObj(readEquipmentRaw()) || undefined
+        equipment: cleanEquipmentObj(readEquipmentRaw()) || undefined,
+        lot50: cleanLot50(readLot50RawM()) || undefined
       };
       const text = JSON.stringify(payload, null, 2);
       el('sync-text').value = text;
@@ -1114,6 +1127,7 @@
       const cleanGuestsIn = cleanSyncList(parsed.guests, cleanGuest);
       const cleanObjectivesIn = cleanSyncList(parsed.objectives, cleanObjective);
       const cleanEquipmentIn = cleanEquipmentObj(parsed.equipment);
+      const cleanLot50In = cleanLot50(parsed.lot50);
       const mergeById = (incoming, key, cleaner, limit) => [...incoming, ...readSyncList(key, cleaner).filter(x => !incoming.some(y => y.id === x.id))].slice(0, limit);
       let extrasCount = 0;
       if (Array.isArray(parsed.schedule)) { localStorage.setItem(scheduleKey, JSON.stringify(mergeById(cleanSched, scheduleKey, cleanSchedule, 200))); extrasCount += cleanSched.length; }
@@ -1122,10 +1136,11 @@
       if (Array.isArray(parsed.guests)) { localStorage.setItem(guestsKey, JSON.stringify(mergeById(cleanGuestsIn, guestsKey, cleanGuest, 100))); extrasCount += cleanGuestsIn.length; }
       if (Array.isArray(parsed.objectives)) { localStorage.setItem(objectivesKey, JSON.stringify(mergeById(cleanObjectivesIn, objectivesKey, cleanObjective, 200))); extrasCount += cleanObjectivesIn.length; }
       if (cleanEquipmentIn) { localStorage.setItem(equipmentKey, JSON.stringify(cleanEquipmentIn)); extrasCount += 1; }
+      if (cleanLot50In) { localStorage.setItem(lot50Key, JSON.stringify(cleanLot50In)); extrasCount += 1; try { window.dispatchEvent(new CustomEvent('soccer-lot50-changed')); } catch {} }
       try { pushUndoEntry({ kind: 'sync', matchesBefore: syncMatchesBefore, attendanceBefore: syncAttendanceBefore, label: 'Synchronisation importée' }); } catch {}
       buildRoster(); renderAttendance(); renderMatchExtras(); renderPickers(); refreshAllSummaries();
       renderHistory(merged); renderLeaderboard();
-      syncStatus.textContent = `Import terminé : ${playerCount} joueur(s), ${cleanMatches.length} match(s), ${cleanAtt.length} présence(s), ${extrasCount} plan/favori/défi/invité/objectif/matériel.`;
+      syncStatus.textContent = `Import terminé : ${playerCount} joueur(s), ${cleanMatches.length} match(s), ${cleanAtt.length} présence(s), ${extrasCount} plan/favori/défi/invité/objectif/matériel/lot 50.`;
     } catch { syncStatus.textContent = 'Import impossible : colle un JSON soccer-hsc-sync-v1 valide.'; }
   });
   // ---------- History & save ----------
@@ -1174,7 +1189,9 @@
       const date = /^\d{4}-\d{2}-\d{2}$/.test(dateInput.value) ? dateInput.value : todayISO();
       const present = effectivePresentIds();
       const absent = matchRoster().filter(p => absentIds.includes(p.id)).map(p => p.id);
-      const m = cleanMatch({ id: editing || crypto.randomUUID(), opponent: name, date, homeGoals: collect(home, goalCount(homeScore)), awayGoals, presentIds: present, absentIds: absent, events: matchEvents, minutes: minutesPlayed, lineup });
+      const prevRaw = idx === -1 ? null : matches[idx];
+      const prevLot50 = prevRaw ? { locked: prevRaw.locked, lockedAt: prevRaw.lockedAt, mission: prevRaw.mission, captainId: prevRaw.captainId, pinnedSetPieceId: prevRaw.pinnedSetPieceId, preparedSub: prevRaw.preparedSub, benchTasks: prevRaw.benchTasks, highlightMoments: prevRaw.highlightMoments } : {};
+      const m = cleanMatch({ id: editing || crypto.randomUUID(), opponent: name, date, homeGoals: collect(home, goalCount(homeScore)), awayGoals, presentIds: present, absentIds: absent, events: matchEvents, minutes: minutesPlayed, lineup, ...prevLot50 });
       const guardWarns = guardWarnings(m);
       if (guardWarns.length && !guardConfirmed) { guardConfirmed = true; showGuardWarnings(guardWarns); status.textContent = 'Vérifie les garde-fous ci-dessous, puis appuie encore sur Enregistrer pour confirmer.'; return; }
       const oldMatch = idx === -1 ? null : cleanMatch(matches[idx]);
@@ -1183,6 +1200,7 @@
       if (idx === -1) matches.unshift(m); else matches[idx] = m;
       localStorage.setItem(storageKey, JSON.stringify(matches));
       writeAttendanceEntry({ id: `match-${m.id}`, date, kind: 'match', presentIds: present, absentIds: absent, label: `c. ${name}` });
+      try { window.dispatchEvent(new CustomEvent('soccer-lot50-match-changed')); } catch {}
       try { pushUndoEntry({ kind: 'match', matchId: m.id, previousMatch: oldMatch, attendanceId: `match-${m.id}`, previousAttendance: oldAtt, label: wasEditing ? `Match modifié c. ${name}` : `Match enregistré c. ${name}` }); } catch {}
     } catch { error.textContent = 'Impossible d’enregistrer dans ce navigateur. Vérifie ses réglages de stockage et réessaie.'; return; }
     renderHistory(matches); renderLeaderboard(); clear(); status.textContent = wasEditing ? 'Match mis à jour.' : 'Match enregistré.';
