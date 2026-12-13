@@ -1,7 +1,11 @@
-/* Refonte categories - miroir site de l'app v53. Accueil seulement :
-   barre Accueil / Entrainement / Match / Joueurs / Saison, une categorie a la fois
-   (classe catview-* sur body, voir category-nav.css). Aucune donnee n'est supprimee :
-   les sections cachees restent dans le DOM et leurs fonctions continuent de fonctionner. */
+/* Categories - miroir site de l'app v54. Accueil seulement :
+   barre fixe en bas Accueil / Entrainement / Match / Joueurs / Saison, toujours visible,
+   une categorie a la fois (classe catview-* sur body, voir category-nav.css).
+   Pas de carte « Prochain geste » : le vrai accueil s'affiche des le depart.
+   Toucher une categorie pendant une seance ou une fiche quitte cette vue en un toucher ;
+   le changement de hash declenche la persistance de la seance interrompue cote accueil
+   (chrono et joueur actif conserves). Aucune donnee n'est supprimee : les sections
+   cachees restent dans le DOM et leurs fonctions continuent de fonctionner. */
 (function () {
   var KEY = 'soccer-terrain.category.v1';
   var VIEWS = ['accueil', 'entrainement', 'joueurs', 'saison'];
@@ -31,6 +35,9 @@
     document.body.classList.toggle('cat-session', h === '#seance');
     document.body.classList.toggle('cat-sub', !!h && h !== '#seance');
   }
+  function leaveRoute() {
+    if (location.hash) location.hash = '';
+  }
   function mount() {
     var app = document.getElementById('app');
     if (!app || document.querySelector('.category-nav')) return;
@@ -45,31 +52,17 @@
         el = document.createElement('a');
         el.href = 'match.html';
         el.setAttribute('data-catview-link', 'match');
+        el.addEventListener('click', leaveRoute);
       } else {
         el = document.createElement('button');
         el.type = 'button';
         el.setAttribute('data-catview', d[0]);
-        el.addEventListener('click', function () { apply(d[0], true); });
+        el.addEventListener('click', function () { leaveRoute(); apply(d[0], true); });
       }
       el.innerHTML = '<span aria-hidden="true">' + d[2] + '</span> ' + d[1];
       nav.appendChild(el);
     });
-    var resumed = false;
-    try { resumed = !!localStorage.getItem('soccer-terrain.interrupted.v1'); } catch (e) { /* ignore */ }
-    var next = document.createElement('section');
-    next.className = 'next-action';
-    next.setAttribute('aria-label', 'Prochain geste');
-    next.innerHTML = '<p class="kicker">Prochain geste</p><h2>' +
-      (resumed ? 'Reprends ta s\u00e9ance l\u00e0 o\u00f9 tu l\u2019as laiss\u00e9e' : 'Pr\u00eat pour le terrain ?') +
-      '</h2><div class="next-action-row">' +
-      '<button type="button" class="primary" data-nextview="entrainement">Pr\u00e9parer l\u2019entra\u00eenement</button>' +
-      '<a class="next-action-link" href="match.html">Ouvrir un match</a>' +
-      '<button type="button" data-nextview="joueurs">Joueur actif</button></div>';
-    next.querySelectorAll('[data-nextview]').forEach(function (b) {
-      b.addEventListener('click', function () { apply(b.getAttribute('data-nextview'), true); });
-    });
-    document.body.insertBefore(next, app);
-    document.body.insertBefore(nav, next);
+    document.body.insertBefore(nav, app);
     apply(initial(), false);
     hashState();
     window.addEventListener('hashchange', hashState);

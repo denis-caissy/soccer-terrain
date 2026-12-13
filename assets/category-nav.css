@@ -1,33 +1,33 @@
-/* Refonte catégories — miroir site de l'app v53 : Accueil, Entraînement, Match, Joueurs, Saison.
+/* Catégories — miroir site de l'app v54 : Accueil, Entraînement, Match, Joueurs, Saison.
+   Barre fixe en bas, toujours visible sur tous les écrans (y compris séance en cours) :
+   retour Accueil en un toucher, sans scroll. Pas de section « prochain geste ». 
    Sur l'accueil du site, une catégorie à la fois (body.catview-*) ; toutes les sections restent
    dans le DOM, elles sont seulement masquées, donc aucune fonction des lots précédents n'est perdue. */
-.category-nav{position:sticky;top:0;z-index:50;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:10px clamp(16px,4vw,42px);background:var(--bg,#151214)}
-.category-nav a,.category-nav button,.category-nav span{display:inline-flex;align-items:center;justify-content:center;gap:2px;min-height:52px;min-width:0;padding:6px 2px;border:1px solid var(--border,var(--line,#8e777e));border-radius:12px;background:var(--surface,#231d20);color:var(--text,#fffafa);font-weight:850;font-size:.8rem;text-decoration:none;text-align:center;overflow-wrap:anywhere}
+body{padding-bottom:calc(86px + env(safe-area-inset-bottom,0px))}
+body:has(.category-nav #sideline-toggle){padding-bottom:calc(158px + env(safe-area-inset-bottom,0px))}
+.category-nav{position:fixed;left:0;right:0;bottom:0;z-index:60;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:8px clamp(12px,4vw,42px) calc(8px + env(safe-area-inset-bottom,0px));background:var(--surface,#231d20);border-top:2px solid var(--border,var(--line,#8e777e));box-shadow:0 -4px 18px rgba(0,0,0,.35)}
+.category-nav a,.category-nav button,.category-nav>span{display:inline-flex;align-items:center;justify-content:center;gap:2px;min-height:52px;min-width:0;padding:6px 2px;border:1px solid var(--border,var(--line,#8e777e));border-radius:12px;background:var(--surface,#231d20);color:var(--text,#fffafa);font-weight:850;font-size:clamp(.66rem,2.9vw,.8rem);text-decoration:none;text-align:center;overflow-wrap:break-word;hyphens:auto}
 .category-nav button[aria-pressed="true"],.category-nav a[aria-current="page"],.category-nav span[aria-current="page"]{background:#b71935;border-color:#b71935;color:#fff}
 .category-nav #sideline-toggle{grid-column:1 / -1}
-.next-action{width:min(100%,1160px);margin:0 auto 18px;padding:clamp(16px,3vw,26px);border:1px solid var(--border,#8e777e);border-radius:22px;background:var(--panel,#2a2226)}
-.next-action h2{margin:0 0 12px}
-.next-action-row{display:grid;gap:8px}
-.next-action-row .primary{background:#b71935;border-color:#b71935;color:#fff;font-weight:850}
-.next-action-row button,.next-action-row a.next-action-link{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:10px 14px;border-radius:12px;border:1px solid var(--border,#8e777e);background:var(--surface,#231d20);color:var(--text,#fffafa);font-weight:800;text-decoration:none;text-align:center}
-@media(min-width:640px){.next-action-row{grid-template-columns:1.2fr 1fr 1fr}}
 
 /* Accueil : prochain geste + réglages + bannières utiles, le reste est rangé par catégorie. */
 body.catview-accueil :is(.progress,.phone-test,[aria-label="Matériel avant de partir"],[aria-label="Séance adaptée du jour même"],[aria-label="Objectif coach"],.undo-global,#daily-challenge,[aria-label="Plan de saison"],.workbench .plan,.workbench .library,#lot50-home,#lot52-home){display:none!important}
 /* Entraînement : la séance se prépare ici — jour même, plan et bibliothèque, outils entraînement. */
-body.catview-entrainement :is(.progress,#daily-challenge,[aria-label="Plan de saison"],.next-action,[data-l50-mount="player"],[data-l50-mount="org"],[data-l52-mount="player"],[data-l52-mount="org"],[data-l52-mount="print"]){display:none!important}
+body.catview-entrainement :is(.progress,#daily-challenge,[aria-label="Plan de saison"],[data-l50-mount="player"],[data-l50-mount="org"],[data-l52-mount="player"],[data-l52-mount="org"],[data-l52-mount="print"]){display:none!important}
 /* Joueurs : carte du joueur actif (stats 75 %), objectif coach et outils joueur. */
-body.catview-joueurs :is(.workbench,.phone-test,[aria-label="Matériel avant de partir"],[aria-label="Séance adaptée du jour même"],.undo-global,#daily-challenge,[aria-label="Plan de saison"],.resume-banner,.load-alert,.next-action,[data-l50-mount="training"],[data-l50-mount="org"],[data-l52-mount="training"],[data-l52-mount="org"]){display:none!important}
+body.catview-joueurs :is(.workbench,.phone-test,[aria-label="Matériel avant de partir"],[aria-label="Séance adaptée du jour même"],.undo-global,#daily-challenge,[aria-label="Plan de saison"],.resume-banner,.load-alert,[data-l50-mount="training"],[data-l50-mount="org"],[data-l52-mount="training"],[data-l52-mount="org"]){display:none!important}
 /* Saison : plan de saison et outils d'organisation seulement. */
-body.catview-saison :is(.hero,.progress,.phone-test,[aria-label="Matériel avant de partir"],[aria-label="Séance adaptée du jour même"],[aria-label="Objectif coach"],.undo-global,#daily-challenge,.resume-banner,.load-alert,.next-action,.workbench,[data-l50-mount="training"],[data-l50-mount="player"],[data-l52-mount="training"],[data-l52-mount="player"],[data-l52-mount="print"]){display:none!important}
+body.catview-saison :is(.hero,.progress,.phone-test,[aria-label="Matériel avant de partir"],[aria-label="Séance adaptée du jour même"],[aria-label="Objectif coach"],.undo-global,#daily-challenge,.resume-banner,.load-alert,.workbench,[data-l50-mount="training"],[data-l50-mount="player"],[data-l52-mount="training"],[data-l52-mount="player"],[data-l52-mount="print"]){display:none!important}
 
-/* Séance en cours (#seance) ou fiche d'exercice : pas de navigation ni de carte « prochain geste »,
-   et les outils du bas de page ne viennent pas sous la séance. Le schéma principal garde
-   l'exercice suivant dessous en plus petit (rendu existant, inchangé). */
-body.cat-session .category-nav,body.cat-session .next-action,body.cat-session #lot50-home,body.cat-session #lot52-home{display:none!important}
-body.cat-sub .next-action{display:none!important}
+/* Séance en cours (#seance) : la barre des catégories reste visible et fixe en bas
+   (retour Accueil en un toucher, séance persistée par le changement de hash).
+   Seuls les outils du bas de page sont masqués pendant la séance, comme dans l'app.
+   Le schéma principal garde l'exercice suivant dessous en plus petit (rendu existant, inchangé). */
+body.cat-session #lot50-home,body.cat-session #lot52-home{display:none!important}
+/* Écrans étroits : icône au-dessus du libellé pour que « Entraînement » tienne en un mot. */
+@media(max-width:520px){.category-nav a,.category-nav button,.category-nav>span{flex-direction:column;gap:1px;font-size:.66rem;padding:5px 1px}}
 
 @media print{
-  .category-nav,.next-action{display:none!important}
+  .category-nav{display:none!important}
   #lot52-home,[data-l52-mount="print"]{display:block!important}
 }
