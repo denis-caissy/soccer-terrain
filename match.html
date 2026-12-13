@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Match · Soccer Haute-Saint-Charles</title>
-  <link rel="stylesheet" href="assets/match.css?v=quinze1">
+  <link rel="stylesheet" href="assets/match.css?v=lot3">
   <link rel="stylesheet" href="assets/player-match-stats.css?v=stats75">
   <script src="assets/players.js?v=ten1" defer></script>
   <script src="assets/player-match-stats.js?v=ten1" defer></script>
-  <script src="assets/match.js?v=quinze1" defer></script>
+  <script src="assets/match.js?v=lot3" defer></script>
 </head>
 <body>
 <main>
@@ -60,16 +60,18 @@
       </div>
       <label class="match-date">Date du match<input id="match-date" type="date"></label>
     </div>
+    <section class="match-extra phone-test-match" aria-label="Test téléphone"><h2>Test téléphone · 10 secondes</h2><p class="match-hint">Musique, gros décompte, bips dans les 5 dernières secondes, vibration et tentative d’écran toujours allumé, avant le match.</p><div id="phone-test-count" class="phone-test-count" role="timer">10</div><div class="match-extra-actions"><button id="phone-test-btn" type="button">Tester le téléphone (10 s)</button></div><p id="phone-test-status" class="match-status-line" role="status"></p></section>
     <section class="match-attendance" aria-label="Présences avant le match">
       <h2>Présences avant le match</h2>
       <div id="attendance-rows" class="attendance-grid"></div>
       <p id="attendance-empty" hidden>Ajoute les joueurs dans <a href="profile.html">Profil</a> pour noter les présences.</p>
     </section>
+    <section class="match-extra" aria-label="Invité d’un jour"><h2>Invité d’un jour</h2><p class="match-hint">Ajoute un joueur invité pour ce match seulement, sans changer l’effectif de saison. Il peut être retiré ici.</p><div class="match-form-grid"><label>Nom de l’invité<input id="guest-name" maxlength="40" autocomplete="off" placeholder="Prénom de l’invité"></label><label>Note (optionnel)<input id="guest-note" maxlength="80" autocomplete="off" placeholder="ex. frère d’un joueur"></label></div><div class="match-extra-actions"><button id="guest-add" type="button">Ajouter l’invité pour ce match</button></div><p id="guest-status" class="match-status-line" role="status"></p><div id="guest-list" class="guest-list"></div></section>
     <section class="match-extra" aria-label="Composition avant le coup d'envoi">
       <h2>Composition avant le coup d’envoi</h2>
       <p class="match-hint">Place chaque joueur présent sur le terrain ou au banc.</p>
       <div id="lineup-rows" class="lineup-grid"></div>
-      <p id="lineup-empty" class="match-hint" hidden>Aucun joueur dans Profil pour composer l’équipe.</p>
+      <p id="lineup-empty" class="match-hint" hidden>Aucun joueur dans Profil pour composer l’équipe.</p><div class="match-extra-actions"><button id="rotation-suggest" type="button">Suggérer la rotation U12</button></div><p id="rotation-history" class="match-hint" role="status"></p><div id="rotation-result" class="rotation-result"></div>
     </section>
     <section class="match-extra" aria-label="Minutes jouées">
       <h2>Minutes jouées</h2>
@@ -77,6 +79,7 @@
       <div id="minutes-rows" class="minutes-grid"></div>
       <p id="fair-alert" class="fair-alert" role="status"></p>
     </section>
+    <section class="match-extra" aria-label="Journée tournoi"><h2>Journée tournoi</h2><p class="match-hint">Plusieurs matchs le même jour : pause visée entre eux et minutes cumulées par joueur aujourd’hui.</p><label>Pause visée entre les matchs<select id="tournament-break"><option value="10">10 min</option><option value="15" selected>15 min</option><option value="20">20 min</option></select></label><p id="tournament-list" class="match-hint" role="status"></p><div id="tournament-totals" class="tournament-totals"></div></section>
     <section class="match-extra" aria-label="Remplacements">
       <h2>Remplacements en un toucher</h2>
       <div class="match-form-grid">
@@ -113,7 +116,7 @@
       <div class="goal-picker-head"><span>Choisir par photo :</span><div class="picker-tabs" role="group" aria-label="Choisir le buteur ou le passeur"><button id="picker-scorer" type="button" aria-pressed="true">Buteur</button><button id="picker-assist" type="button" aria-pressed="false">Passeur</button></div></div>
       <div class="rows"></div>
     </details>
-    <p id="match-error" role="alert"></p>
+    <div id="guard-alert" class="guard-alert" role="alert" hidden></div><p id="match-error" role="alert"></p>
     <div class="controls"><button id="save-match" type="submit">Enregistrer le match</button><button id="sheet-current" type="button">Image de la feuille</button><button id="cancel-edit" type="button" hidden>Annuler</button></div>
     <p id="match-status" role="status"></p>
   </form>
@@ -128,7 +131,7 @@
     <label>JSON de synchronisation<textarea id="sync-text" rows="8" spellcheck="false" placeholder="Colle ici un JSON soccer-hsc-sync-v1 exporté depuis l’app Wabi…"></textarea></label>
     <p id="sync-status" role="status"></p>
   </section>
-  <section id="history" hidden><h2>Matchs enregistrés</h2><div id="matches"></div></section>
+  <section id="undo-section" class="match-undo-section" aria-label="Annuler une modification"><h2>Annuler une modification</h2><p class="match-hint">Restaure en un toucher un match ou des présences modifiés récemment.</p><div id="undo-list" class="undo-list"></div></section><section id="history" hidden><h2>Matchs enregistrés</h2><div id="matches"></div></section>
   <noscript>Active JavaScript pour saisir un match.</noscript>
 </main>
 </body>

@@ -89,3 +89,20 @@ body.sideline-mode .goal-photo-btn{min-height:110px}
 .timeline-list button{min-height:40px;padding:5px 10px}
 .goal-manual{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media(max-width:520px){.goal-manual{grid-template-columns:1fr}.lineup-grid,.minutes-grid{grid-template-columns:1fr 1fr}}
+
+/* Troisième lot: test téléphone, invité d’un jour, rotation, journée tournoi, garde-fous, annulation */
+.phone-test-count{font-size:clamp(64px,18vw,120px);font-weight:900;line-height:1;text-align:center;color:var(--gold);font-variant-numeric:tabular-nums;margin:10px 0}
+.phone-test-match button{min-height:48px}
+.guest-list{display:grid;gap:8px;margin-top:10px}
+.guest-row,.undo-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.guest-row small,.undo-row small{display:block;opacity:.75;font-size:.82rem}
+.guest-badge{display:inline-flex;margin-left:6px;padding:2px 9px;border-radius:999px;font-size:.72rem;font-weight:900;background:var(--red);color:#fff;vertical-align:middle}
+.rotation-result p{margin:4px 0;font-weight:750}
+.tournament-totals-list{display:grid;gap:6px;margin:8px 0 0;padding:0;list-style:none}
+.tournament-totals-list li{padding:8px;border:1px solid var(--line);border-radius:10px}
+.guard-alert{margin:12px 0;padding:12px;border:2px solid var(--gold);border-radius:12px;background:var(--panel)}
+.guard-alert ul{margin:8px 0;padding-left:22px}
+.guard-alert p{margin:8px 0 0;font-weight:750}
+.match-undo-section{margin-top:20px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.undo-list{display:grid;gap:8px;margin-top:10px}
+@media(max-width:520px){.guest-row,.undo-row{flex-wrap:wrap}}

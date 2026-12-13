@@ -7,6 +7,10 @@
   const favoritesKey = 'soccer-terrain.favorites.v1';
   const challengesKey = 'soccer-terrain.challenges.v1';
   const progressKey = 'soccer-terrain.progress.v1';
+  const guestsKey = 'soccer-terrain.guests.v1';
+  const objectivesKey = 'soccer-terrain.objectives.v1';
+  const equipmentKey = 'soccer-terrain.equipment.v1';
+  const undoKey = 'soccer-terrain.undo.v1';
   const el = (id) => document.getElementById(id);
   const form = el('match-form'), opponent = el('opponent'), homeScore = el('home-score'), awayScore = el('away-score');
   const cancel = el('cancel-edit'), save = el('save-match'), status = el('match-status'), error = el('match-error');
@@ -18,6 +22,7 @@
   let presentIds = [], absentIds = [], presenceTouched = false;
   let lbTab = 'points';
   let sideline = false;
+  let guardConfirmed = false;
   let lineup = {}, minutesPlayed = {}, matchEvents = [];
   const validScore = s => /^\d{1,2}$/.test(s);
   const goalCount = e => validScore(e.value) ? Number(e.value) : 0;
@@ -33,13 +38,27 @@
   const cleanMinutesRecord = v => { const out = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, val] of Object.entries(v)) { const n = cleanMinuteValue(val); if (typeof k === 'string' && k && n !== undefined) out[k] = n; } return out; };
   const cleanStringRecord = v => { const out = {}; if (v && typeof v === 'object' && !Array.isArray(v)) for (const [k, val] of Object.entries(v)) if (typeof k === 'string' && k && typeof val === 'string' && val) out[k] = val; return out; };
   const cleanMatch = m => ({ id: m.id, opponent: m.opponent, date: typeof m.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(m.date) ? m.date : undefined, homeGoals: Array.isArray(m.homeGoals) ? m.homeGoals.map(cleanGoal) : [], awayGoals: Array.isArray(m.awayGoals) ? m.awayGoals.map(cleanGoal) : [], presentIds: cleanIds(m.presentIds), absentIds: cleanIds(m.absentIds), events: cleanEvents(m.events), minutes: cleanMinutesRecord(m.minutes), lineup: cleanStringRecord(m.lineup) });
-  const cleanSchedule = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) return null; return { id: x.id, date: x.date, kind: x.kind === 'match' ? 'match' : 'training', title: typeof x.title === 'string' ? x.title : '', opponent: typeof x.opponent === 'string' ? x.opponent : '', field: typeof x.field === 'string' ? x.field : '', time: typeof x.time === 'string' ? x.time : '', note: typeof x.note === 'string' ? x.note : '' }; };
+  const cleanSchedule = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) return null; return { id: x.id, date: x.date, kind: x.kind === 'match' ? 'match' : 'training', title: typeof x.title === 'string' ? x.title : '', opponent: typeof x.opponent === 'string' ? x.opponent : '', field: typeof x.field === 'string' ? x.field : '', time: typeof x.time === 'string' ? x.time : '', note: typeof x.note === 'string' ? x.note : '', weather: ['beau', 'pluie', 'orage', 'chaleur'].includes(x.weather) ? x.weather : undefined }; };
   const cleanFavorite = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.name !== 'string' || !x.name) return null; return { id: x.id, name: x.name, drillIds: cleanIds(x.drillIds), minutes: cleanMinuteValue(x.minutes) ?? 0, theme: typeof x.theme === 'string' ? x.theme : '', createdAt: typeof x.createdAt === 'string' ? x.createdAt : undefined }; };
   const cleanChallenge = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.date !== 'string' || !x.date || typeof x.playerId !== 'string' || !x.playerId) return null; return { id: x.id, date: x.date, playerId: x.playerId, playerName: typeof x.playerName === 'string' ? x.playerName : '', drillId: typeof x.drillId === 'string' ? x.drillId : '', drillName: typeof x.drillName === 'string' ? x.drillName : '', done: Boolean(x.done) }; };
+
+  const EQUIP_ITEMS_M = ['Ballons', 'Cônes', 'Dossards', 'Trousse de secours', 'Eau'];
+  const cleanGuest = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.name !== 'string' || !x.name.trim() || typeof x.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(x.date)) return null; return { id: x.id, name: x.name.trim().slice(0, 40), date: x.date, note: typeof x.note === 'string' && x.note.trim() ? x.note.trim().slice(0, 80) : undefined }; };
+  const cleanObjective = x => { if (!x || typeof x.id !== 'string' || !x.id || typeof x.playerId !== 'string' || !x.playerId || typeof x.text !== 'string' || !x.text.trim()) return null; return { id: x.id, playerId: x.playerId, playerName: typeof x.playerName === 'string' ? x.playerName : '', text: x.text.trim().slice(0, 120), weekStart: typeof x.weekStart === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(x.weekStart) ? x.weekStart : todayISO(), done: Boolean(x.done), checkedDate: typeof x.checkedDate === 'string' ? x.checkedDate : undefined }; };
+  const cleanEquipmentObj = v => { if (!v || typeof v !== 'object' || Array.isArray(v)) return null; const date = typeof v.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.date) ? v.date : todayISO(); const checked = Array.isArray(v.checked) ? [...new Set(v.checked.filter(x => typeof x === 'string' && EQUIP_ITEMS_M.includes(x)))] : []; return { date, checked }; };
+  const readEquipmentRaw = () => { try { return JSON.parse(localStorage.getItem(equipmentKey) || 'null'); } catch { return null; } };
   const readSyncList = (key, cleaner) => { try { const v = JSON.parse(localStorage.getItem(key) || '[]'); return Array.isArray(v) ? v.map(cleaner).filter(Boolean) : []; } catch { return []; } };
   const cleanSyncList = (value, cleaner) => Array.isArray(value) ? value.map(cleaner).filter(Boolean) : [];
   const cleanAttendance = a => ({ id: a.id, date: a.date, kind: a.kind === 'match' ? 'match' : 'training', presentIds: cleanIds(a.presentIds), absentIds: cleanIds(a.absentIds), label: typeof a.label === 'string' ? a.label : undefined });
-  const buildRoster = () => { rosterEl.replaceChildren(); for (const player of profiles()) { const node = element('option'); node.value = player.name; rosterEl.append(node); } };
+
+  const validISODateM = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  const matchDateISO = () => validISODateM(dateInput.value) ? dateInput.value : todayISO();
+  const readGuests = () => readSyncList(guestsKey, cleanGuest);
+  const writeGuests = list => { try { localStorage.setItem(guestsKey, JSON.stringify(list.slice(0, 100))); } catch {} };
+  const dayGuests = (iso = matchDateISO()) => readGuests().filter(g => g.date === iso);
+  const matchRoster = () => [...profiles(), ...dayGuests().map(g => ({ id: g.id, name: g.name, guest: true }))];
+  const nameByIdAll = () => { const m = new Map(profiles().map(p => [p.id, p.name])); for (const g of readGuests()) if (!m.has(g.id)) m.set(g.id, g.name); return m; };
+  const buildRoster = () => { rosterEl.replaceChildren(); for (const player of matchRoster()) { const node = element('option'); node.value = player.name; rosterEl.append(node); } };
   buildRoster();
   const read = () => {
     const value = JSON.parse(localStorage.getItem(storageKey) || '[]');
@@ -64,7 +83,7 @@
   };
   // ---------- Attendance ----------
   const effectivePresentIds = () => {
-    const list = profiles();
+    const list = matchRoster();
     const absent = new Set(absentIds);
     if (!presenceTouched) return list.filter(p => !absent.has(p.id)).map(p => p.id);
     const present = new Set(presentIds);
@@ -72,7 +91,7 @@
   };
   const renderAttendance = () => {
     const wrap = el('attendance-rows'); if (!wrap) return;
-    const list = profiles();
+    const list = matchRoster();
     el('attendance-empty').hidden = list.length > 0;
     wrap.replaceChildren();
     const eff = new Set(effectivePresentIds());
@@ -86,7 +105,7 @@
         const base = presenceTouched ? presentIds : list.map(p => p.id);
         absentIds = absentIds.filter(x => x !== player.id);
         presentIds = base.includes(player.id) ? base.filter(x => x !== player.id) : [...base, player.id];
-        presenceTouched = true; status.textContent = ''; renderAttendance(); renderPickers(); updateFairAlert();
+        presenceTouched = true; guardConfirmed = false; hideGuardWarnings(); status.textContent = ''; renderAttendance(); renderPickers(); updateFairAlert(); renderTournament();
       });
       const absentBtn = element('button', 'Absent'); absentBtn.type = 'button';
       absentBtn.setAttribute('aria-pressed', String(absent.has(player.id)));
@@ -94,7 +113,7 @@
         const base = presenceTouched ? presentIds : list.map(p => p.id);
         presentIds = base.filter(x => x !== player.id);
         absentIds = absentIds.includes(player.id) ? absentIds.filter(x => x !== player.id) : [...absentIds, player.id];
-        presenceTouched = true; status.textContent = ''; renderAttendance(); renderPickers(); updateFairAlert();
+        presenceTouched = true; guardConfirmed = false; hideGuardWarnings(); status.textContent = ''; renderAttendance(); renderPickers(); updateFairAlert(); renderTournament();
       });
       row.append(presentBtn, absentBtn);
       wrap.append(row);
@@ -102,7 +121,7 @@
   };
   // ---------- Composition, temps de jeu, remplacements, voix, ligne du temps ----------
   const lineupPositions = ['Gardien', 'Défense', 'Milieu', 'Attaque', 'Banc'];
-  const playerById = id => profiles().find(p => p.id === id) || null;
+  const playerById = id => matchRoster().find(p => p.id === id) || null;
   const eventText = e => {
     const min = e.minute !== undefined && e.minute !== null && e.minute !== '' ? `${e.minute}e · ` : '';
     if (e.kind === 'goal') return `${min}But · ${e.scorer || e.playerName || 'Buteur non indiqué'}${e.assist ? ` · passe ${e.assist}` : ''}`;
@@ -124,7 +143,7 @@
     const current = select.value || selected;
     select.replaceChildren();
     const empty = element('option', 'Choisir'); empty.value = ''; select.append(empty);
-    for (const player of profiles()) { const opt = element('option', player.name); opt.value = player.id; select.append(opt); }
+    for (const player of matchRoster()) { const opt = element('option', player.name); opt.value = player.id; select.append(opt); }
     if ([...select.options].some(o => o.value === current)) select.value = current;
   }
   function updateFairAlert() {
@@ -138,7 +157,7 @@
   }
   function renderLineup() {
     const wrap = el('lineup-rows'); if (!wrap) return;
-    const list = profiles();
+    const list = matchRoster();
     const emptyEl = el('lineup-empty'); if (emptyEl) emptyEl.hidden = list.length > 0;
     wrap.replaceChildren();
     for (const player of list) {
@@ -155,14 +174,14 @@
   function renderMinutes() {
     const wrap = el('minutes-rows'); if (!wrap) return;
     wrap.replaceChildren();
-    for (const player of profiles()) {
+    for (const player of matchRoster()) {
       const box = element('div'); box.className = 'minute-player';
       const head = element('div'); head.className = 'lineup-player-head'; head.append(photoNode(player), element('span', player.name)); box.append(head);
       const label = element('label', 'Minutes jouées');
       const input = element('input'); input.type = 'number'; input.min = '0'; input.max = '999'; input.inputMode = 'numeric'; input.placeholder = '0';
       input.value = minutesPlayed[player.id] ?? '';
       input.setAttribute('aria-label', `Minutes jouées de ${player.name}`);
-      input.addEventListener('input', () => { const n = cleanMinuteValue(input.value); if (n === undefined) delete minutesPlayed[player.id]; else minutesPlayed[player.id] = n; updateFairAlert(); });
+      input.addEventListener('input', () => { const n = cleanMinuteValue(input.value); if (n === undefined) delete minutesPlayed[player.id]; else minutesPlayed[player.id] = n; updateFairAlert(); renderTournament(); });
       label.append(input); box.append(label); wrap.append(box);
     }
   }
@@ -177,7 +196,292 @@
       listEl.append(li);
     }
   }
-  function renderMatchExtras() { renderLineup(); renderMinutes(); fillPlayerSelect(el('sub-out')); fillPlayerSelect(el('sub-in')); fillPlayerSelect(el('event-player')); renderTimeline(); updateFairAlert(); }
+
+  const readUndoEntries = () => { try { const v = JSON.parse(localStorage.getItem(undoKey) || '[]'); return Array.isArray(v) ? v.filter(x => x && typeof x.id === 'string' && x.id) : []; } catch { return []; } };
+  const writeUndoEntries = list => { try { localStorage.setItem(undoKey, JSON.stringify(list.slice(0, 20))); } catch {} };
+  const cleanStoredAtt = a => { if (!a || typeof a.id !== 'string' || !a.id || typeof a.date !== 'string') return null; return cleanAttendance(a); };
+  const pushUndoEntry = entry => { if (!entry || typeof entry !== 'object') return null; entry.id = typeof entry.id === 'string' && entry.id ? entry.id : crypto.randomUUID(); entry.createdAt = entry.createdAt || Date.now(); if (typeof entry.label !== 'string' || !entry.label) entry.label = 'Modification'; const stored = { ...entry }; writeUndoEntries([stored, ...readUndoEntries().filter(x => x.id !== stored.id)].slice(0, 20)); return stored; };
+  function restoreUndoById(id) {
+    const entries = readUndoEntries();
+    const entry = entries.find(x => x.id === id);
+    if (!entry) return false;
+    if (entry.kind === 'sync') {
+      try { if (Array.isArray(entry.matchesBefore)) localStorage.setItem(storageKey, JSON.stringify(entry.matchesBefore)); } catch {}
+      try { if (Array.isArray(entry.attendanceBefore)) localStorage.setItem(attendanceKey, JSON.stringify(entry.attendanceBefore.slice(0, 160))); } catch {}
+    }
+    if (entry.kind === 'match') {
+      try {
+        let ms = read();
+        if (entry.previousMatch && entry.previousMatch.id === entry.matchId) { ms = ms.filter(m => m.id !== entry.matchId); ms.unshift(cleanMatch(entry.previousMatch)); }
+        else ms = ms.filter(m => m.id !== entry.matchId);
+        localStorage.setItem(storageKey, JSON.stringify(ms));
+      } catch {}
+    }
+    const attId = entry.attendanceId || (entry.matchId ? `match-${entry.matchId}` : '');
+    const prevAtt = cleanStoredAtt(entry.previousAttendance);
+    if ((entry.kind === 'attendance' || entry.kind === 'match') && attId) {
+      try {
+        const al = readAttendance().filter(a => a.id !== attId);
+        if (prevAtt) al.unshift(prevAtt);
+        localStorage.setItem(attendanceKey, JSON.stringify(al.slice(0, 160)));
+      } catch {}
+    }
+    writeUndoEntries(entries.filter(x => x.id !== id));
+    return true;
+  }
+  function renderUndo() {
+    const wrap = el('undo-list'); if (!wrap) return;
+    wrap.replaceChildren();
+    const entries = readUndoEntries();
+    if (!entries.length) { const p0 = element('p', 'Aucune modification récente à annuler.'); p0.className = 'match-hint'; wrap.append(p0); return; }
+    for (const en of entries) {
+      const row = element('div'); row.className = 'undo-row';
+      const left = element('div');
+      left.append(element('strong', en.label || 'Modification'));
+      let when = '';
+      try { when = new Date(en.createdAt).toLocaleString('fr-CA'); } catch {}
+      if (when) left.append(element('small', when));
+      const btn = element('button', 'Restaurer'); btn.type = 'button'; btn.dataset.undoRestore = en.id;
+      btn.setAttribute('aria-label', `Restaurer : ${en.label || 'Modification'}`);
+      btn.addEventListener('click', () => {
+        if (restoreUndoById(en.id)) status.textContent = `Modification annulée : ${en.label || 'restaurée'}.`;
+        try { renderHistory(readSafe() || []); } catch {}
+        renderLeaderboard(); renderUndo();
+      });
+      row.append(left, btn); wrap.append(row);
+    }
+  }
+  function renderGuests() {
+    const wrap = el('guest-list'); if (!wrap) return;
+    wrap.replaceChildren();
+    const guests = dayGuests(matchDateISO());
+    if (!guests.length) { const p0 = element('p', 'Aucun invité ajouté pour ce match.'); p0.className = 'match-hint'; wrap.append(p0); return; }
+    for (const g of guests) {
+      const row = element('div'); row.className = 'guest-row';
+      const left = element('div');
+      const badge = element('span', ' Invité d’un jour'); badge.className = 'guest-badge';
+      left.append(element('strong', g.name), badge);
+      if (g.note) left.append(element('small', g.note));
+      const btn = element('button', 'Retirer'); btn.type = 'button'; btn.dataset.guestRemove = g.id;
+      btn.setAttribute('aria-label', `Retirer l’invité ${g.name}`);
+      row.append(left, btn); wrap.append(row);
+    }
+  }
+  el('guest-add')?.addEventListener('click', () => {
+    const st = el('guest-status');
+    const name = (el('guest-name')?.value || '').trim().slice(0, 40);
+    const note = (el('guest-note')?.value || '').trim().slice(0, 80);
+    if (!name) { if (st) st.textContent = 'Écris le prénom de l’invité d’un jour.'; return; }
+    const cleaned = cleanGuest({ id: 'guest-' + crypto.randomUUID(), name, date: matchDateISO(), note: note || undefined });
+    if (!cleaned) { if (st) st.textContent = 'Invité invalide : vérifie le nom.'; return; }
+    writeGuests([cleaned, ...readGuests()].slice(0, 100));
+    if (presenceTouched && !presentIds.includes(cleaned.id)) presentIds = [...presentIds, cleaned.id];
+    absentIds = absentIds.filter(x => x !== cleaned.id);
+    const nameEl = el('guest-name'); if (nameEl) nameEl.value = '';
+    const noteEl = el('guest-note'); if (noteEl) noteEl.value = '';
+    buildRoster(); renderAttendance(); renderMatchExtras(); renderPickers();
+    if (st) st.textContent = `Invité ajouté pour ce match : ${name}. Il n’apparaît pas dans l’effectif de saison.`;
+  });
+  el('guest-list')?.addEventListener('click', e => {
+    const btn = e.target.closest('button[data-guest-remove]'); if (!btn) return;
+    const gid = btn.dataset.guestRemove;
+    writeGuests(readGuests().filter(g => g.id !== gid));
+    delete lineup[gid]; delete minutesPlayed[gid];
+    presentIds = presentIds.filter(x => x !== gid);
+    absentIds = absentIds.filter(x => x !== gid);
+    buildRoster(); renderAttendance(); renderMatchExtras(); renderPickers();
+    const st = el('guest-status'); if (st) st.textContent = 'Invité retiré pour ce match.';
+  });
+  dateInput.addEventListener('change', () => {
+    guardConfirmed = false; hideGuardWarnings();
+    buildRoster(); renderAttendance(); renderMatchExtras(); renderPickers();
+  });
+  function positionCounts() {
+    const counts = {};
+    let saved = [];
+    try { saved = read(); } catch { saved = []; }
+    for (const raw of saved) {
+      const mm = cleanMatch(raw);
+      if (editing && mm.id === editing) continue;
+      for (const [pid, pos] of Object.entries(mm.lineup || {})) {
+        if (!pos || pos === 'Banc') continue;
+        if (!counts[pid]) counts[pid] = {};
+        counts[pid][pos] = (counts[pid][pos] || 0) + 1;
+      }
+    }
+    return counts;
+  }
+  function renderRotationHistory() {
+    const out = el('rotation-history'); if (!out) return;
+    const rosterNow = matchRoster();
+    if (!rosterNow.length) { out.textContent = ''; return; }
+    const counts = positionCounts();
+    const parts = rosterNow.map(pl => {
+      const c = counts[pl.id] || {};
+      const detail = Object.entries(c).map(([pos, n]) => `${pos} ×${n}`).join(', ');
+      return detail ? `${pl.name} : ${detail}` : `${pl.name} : aucun poste noté`;
+    });
+    out.textContent = 'Historique des postes : ' + parts.join(' · ');
+  }
+  el('rotation-suggest')?.addEventListener('click', () => {
+    const out = el('rotation-result'); if (!out) return;
+    out.replaceChildren();
+    const counts = positionCounts();
+    const eff = new Set(effectivePresentIds());
+    const pool = matchRoster().filter(pl => eff.has(pl.id));
+    const slots = [['Gardien', 1], ['Défense', 2], ['Milieu', 3], ['Attaque', 2]];
+    const used = new Set();
+    const scoreOf = (pl, pos) => { const c = counts[pl.id] || {}; return [c[pos] || 0, Object.values(c).reduce((a, b) => a + b, 0)]; };
+    const lines = [];
+    for (const [pos, count] of slots) {
+      const candidates = pool.filter(pl => !used.has(pl.id));
+      candidates.sort((a, b) => { const sa = scoreOf(a, pos), sb = scoreOf(b, pos); return sa[0] - sb[0] || sa[1] - sb[1] || pool.indexOf(a) - pool.indexOf(b); });
+      const chosen = [];
+      for (let i = 0; i < count && i < candidates.length; i++) { chosen.push(candidates[i]); used.add(candidates[i].id); if (chosen.length === 1 && lines.length && lines[lines.length - 1] === null) lines.pop(); }
+      lines.push(`${pos} (${count}) : ${chosen.length ? chosen.map(pl => pl.name).join(', ') : '—'}`);
+    }
+    for (const pl of pool.filter(pl => !used.has(pl.id))) lines.push(`Banc : ${pl.name}`);
+    for (const line of lines) out.append(element('p', line));
+    const hint = element('p', 'Suggestion seulement : vérifie les préférences de chaque joueur avant de l’appliquer dans la Composition.');
+    hint.className = 'match-hint'; out.append(hint);
+  });
+  function renderTournament() {
+    const listEl = el('tournament-list'); const totEl = el('tournament-totals');
+    if (!listEl || !totEl) return;
+    const iso = matchDateISO();
+    const brk = el('tournament-break')?.value || '15';
+    let saved = [];
+    try { saved = read(); } catch { saved = []; }
+    const others = saved.map(cleanMatch).filter(mm => mm.date === iso && mm.id !== editing);
+    if (!others.length) listEl.textContent = `Aucun autre match enregistré le ${fmtDate(iso) || iso}. Pause visée entre les matchs : ${brk} min.`;
+    else listEl.textContent = `${others.length} autre(s) match(s) aujourd’hui (${fmtDate(iso) || iso}) : ${others.map(mm => `c. ${mm.opponent}`).join(', ')}. Pause visée : ${brk} min.`;
+    totEl.replaceChildren();
+    const byId = nameByIdAll();
+    const totals = {};
+    for (const mm of others) for (const [pid, mins] of Object.entries(mm.minutes || {})) totals[pid] = (totals[pid] || 0) + (Number(mins) || 0);
+    for (const [pid, mins] of Object.entries(minutesPlayed)) totals[pid] = (totals[pid] || 0) + (Number(mins) || 0);
+    const entries = Object.entries(totals).filter(([, v]) => v > 0).sort((a, b) => (byId.get(a[0]) || a[0]).localeCompare(byId.get(b[0]) || b[0], 'fr-CA'));
+    if (!entries.length) { const p0 = element('p', 'Minutes cumulées aujourd’hui : aucune minute notée pour l’instant.'); p0.className = 'match-hint'; totEl.append(p0); return; }
+    const ul = element('ul'); ul.className = 'tournament-totals-list';
+    for (const [pid, total] of entries) ul.append(element('li', `${byId.get(pid) || pid} : ${total} min aujourd’hui`));
+    totEl.append(ul);
+  }
+  el('tournament-break')?.addEventListener('change', renderTournament);
+  let phoneTestTimerM = null, phoneTestEndM = 0, phoneTestMusicM = null, phoneTestWakeM = null, phoneTestLastBeepM = -1;
+  function phoneBeepMatch(freq, dur, delay) {
+    delay = delay || 0;
+    try { ensureAudio(); } catch {}
+    const ctx = phoneTestCtx();
+    if (!ctx || ctx.state !== 'running') return;
+    try {
+      const t0 = ctx.currentTime + delay;
+      const osc = ctx.createOscillator(), gain = ctx.createGain();
+      osc.type = 'triangle'; osc.frequency.setValueAtTime(freq, t0);
+      gain.gain.setValueAtTime(0.0001, t0);
+      gain.gain.exponentialRampToValueAtTime(0.34, t0 + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.onended = () => { osc.disconnect(); gain.disconnect(); };
+      osc.start(t0); osc.stop(t0 + dur + 0.02);
+    } catch {}
+  }
+  function phoneTestCtx() { try { return audioCtx; } catch { return null; } }
+  function stopPhoneTestMatch(updateUI) {
+    if (phoneTestTimerM) { clearInterval(phoneTestTimerM); phoneTestTimerM = null; }
+    if (phoneTestMusicM) { try { phoneTestMusicM.pause(); } catch {} phoneTestMusicM = null; }
+    if (phoneTestWakeM) { try { void phoneTestWakeM.release().catch(() => {}); } catch {} phoneTestWakeM = null; }
+    phoneTestEndM = 0;
+    if (updateUI) {
+      const c = el('phone-test-count'); if (c) c.textContent = '10';
+      const b = el('phone-test-btn'); if (b) b.textContent = 'Tester le téléphone (10 s)';
+      const st = el('phone-test-status'); if (st) st.textContent = 'Test arrêté.';
+    }
+  }
+  async function startPhoneTestMatch() {
+    if (phoneTestTimerM) { stopPhoneTestMatch(true); return; }
+    try { ensureAudio(); } catch {}
+    phoneTestLastBeepM = -1;
+    try { phoneTestMusicM = new Audio('assets/pantheon-holiznacc0.mp3'); phoneTestMusicM.loop = true; const pr = phoneTestMusicM.play(); if (pr && pr.catch) pr.catch(() => {}); } catch {}
+    try { if (navigator.wakeLock) phoneTestWakeM = await navigator.wakeLock.request('screen'); } catch { phoneTestWakeM = null; }
+    try { navigator.vibrate?.(120); } catch {}
+    phoneTestEndM = Date.now() + 10000;
+    const btn = el('phone-test-btn'); if (btn) btn.textContent = 'Arrêter le test';
+    const st = el('phone-test-status'); if (st) st.textContent = 'Test en cours : musique, gros décompte, bips dans les 5 dernières secondes, vibration et tentative d’écran toujours allumé.';
+    phoneTestTimerM = setInterval(() => {
+      const left = Math.max(0, Math.ceil((phoneTestEndM - Date.now()) / 1000));
+      const c = el('phone-test-count'); if (c) c.textContent = String(left);
+      if (left > 0 && left <= 5) {
+        if (phoneTestMusicM) { try { phoneTestMusicM.pause(); } catch {} phoneTestMusicM = null; }
+        if (phoneTestLastBeepM !== left) { phoneTestLastBeepM = left; phoneBeepMatch(left === 1 ? 1174 : 880, 0.14); }
+      }
+      if (left <= 0) {
+        if (phoneTestTimerM) { clearInterval(phoneTestTimerM); phoneTestTimerM = null; }
+        if (phoneTestMusicM) { try { phoneTestMusicM.pause(); } catch {} phoneTestMusicM = null; }
+        if (phoneTestWakeM) { try { void phoneTestWakeM.release().catch(() => {}); } catch {} phoneTestWakeM = null; }
+        phoneBeepMatch(880, 0.18, 0); phoneBeepMatch(1108, 0.18, 0.16); phoneBeepMatch(1318, 0.36, 0.32);
+        try { navigator.vibrate?.([200, 90, 200]); } catch {}
+        const b2 = el('phone-test-btn'); if (b2) b2.textContent = 'Tester le téléphone (10 s)';
+        const s2 = el('phone-test-status'); if (s2) s2.textContent = 'Test terminé : tu dois avoir entendu la musique, les bips et senti la vibration.';
+      }
+    }, 200);
+  }
+  el('phone-test-btn')?.addEventListener('click', () => { if (phoneTestTimerM) stopPhoneTestMatch(true); else void startPhoneTestMatch(); });
+  window.addEventListener('pagehide', () => stopPhoneTestMatch(false));
+  function guardWarnings(candidate) {
+    const warnings = [];
+    const rosterNow = matchRoster();
+    const byName = new Map(rosterNow.map(pl => [nameKey(pl.name), pl]));
+    const presentSet = new Set(candidate.presentIds || []);
+    const absentSet = new Set(candidate.absentIds || []);
+    const lineupNow = candidate.lineup || {};
+    (candidate.homeGoals || []).forEach((g, i) => {
+      const scorerName = (g.scorer || '').trim();
+      const assistName = (g.assist || '').trim();
+      if (!scorerName) warnings.push(`But ${i + 1} : buteur manquant.`);
+      else {
+        const scorerP = byName.get(nameKey(scorerName));
+        if (!scorerP) warnings.push(`But ${i + 1} : buteur « ${scorerName} » introuvable dans l’effectif du jour.`);
+        else {
+          if (absentSet.has(scorerP.id)) warnings.push(`But ${i + 1} : ${scorerP.name} est noté absent.`);
+          else if (!presentSet.has(scorerP.id)) warnings.push(`But ${i + 1} : ${scorerP.name} n’est pas noté présent.`);
+          if (lineupNow[scorerP.id] === 'Banc') warnings.push(`But ${i + 1} : ${scorerP.name} est placé au banc dans la Composition.`);
+        }
+      }
+      if (assistName) {
+        const assistP = byName.get(nameKey(assistName));
+        if (!assistP) warnings.push(`But ${i + 1} : passeur « ${assistName} » introuvable dans l’effectif du jour.`);
+        else {
+          if (absentSet.has(assistP.id)) warnings.push(`But ${i + 1} : passeur ${assistP.name} est noté absent.`);
+          else if (!presentSet.has(assistP.id)) warnings.push(`But ${i + 1} : passeur ${assistP.name} n’est pas noté présent.`);
+        }
+        if (scorerName && nameKey(assistName) === nameKey(scorerName)) warnings.push(`But ${i + 1} : le buteur et le passeur sont la même personne (${scorerName}).`);
+      }
+      if (g.minute !== undefined && g.minute !== null && g.minute !== '' && Number(g.minute) > 60) warnings.push(`But ${i + 1} : minute ${g.minute} semble impossible (plus de 60).`);
+    });
+    const allNames = nameByIdAll();
+    for (const [pid, mins] of Object.entries(candidate.minutes || {})) {
+      const pl = rosterNow.find(x => x.id === pid);
+      const label = pl ? pl.name : (allNames.get(pid) || pid);
+      if (Number(mins) > 60) warnings.push(`${label} : ${mins} minutes semble impossible (plus de 60).`);
+      if (absentSet.has(pid)) warnings.push(`${label} : minutes notées alors que le joueur est absent.`);
+      else if (presentSet.size && !presentSet.has(pid)) warnings.push(`${label} : minutes notées alors que le joueur n’est pas noté présent.`);
+    }
+    return [...new Set(warnings)];
+  }
+  function showGuardWarnings(warnings) {
+    const ga = el('guard-alert'); if (!ga) return;
+    ga.replaceChildren();
+    ga.append(element('strong', 'Garde-fous avant l’enregistrement :'));
+    const ul = element('ul');
+    for (const w of warnings) ul.append(element('li', w));
+    ga.append(ul);
+    ga.append(element('p', 'Si c’est volontaire, appuie encore une fois sur Enregistrer pour confirmer. Toute modification du formulaire demande une nouvelle confirmation.'));
+    ga.hidden = false;
+  }
+  function hideGuardWarnings() { const ga = el('guard-alert'); if (ga) { ga.hidden = true; ga.replaceChildren(); } }
+  form.addEventListener('input', () => { guardConfirmed = false; hideGuardWarnings(); });
+  form.addEventListener('change', () => { guardConfirmed = false; hideGuardWarnings(); });
+  function renderMatchExtras() { renderLineup(); renderMinutes(); fillPlayerSelect(el('sub-out')); fillPlayerSelect(el('sub-in')); fillPlayerSelect(el('event-player')); renderTimeline(); updateFairAlert(); renderGuests(); renderRotationHistory(); renderTournament(); renderUndo(); }
   el('timeline-list')?.addEventListener('click', e => {
     const btn = e.target.closest('button[data-event-id]'); if (!btn) return;
     matchEvents = matchEvents.filter(ev => ev.id !== btn.dataset.eventId);
@@ -211,7 +515,7 @@
   const normalizeVoice = txt => String(txt || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLocaleLowerCase('fr-CA');
   const escapeRegExp = txt => String(txt).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   function findVoicePlayer(normText) {
-    const list = profiles();
+    const list = matchRoster();
     const byFull = [...list].sort((a, b) => normalizeVoice(b.name).length - normalizeVoice(a.name).length)
       .find(pl => normalizeVoice(pl.name) && normText.includes(normalizeVoice(pl.name)));
     if (byFull) return byFull;
@@ -289,7 +593,7 @@
   }
   function renderPickers() {
     const rowsEl = home.querySelector('.rows');
-    const list = profiles();
+    const list = matchRoster();
     Array.from(rowsEl.children).forEach((row, index) => {
       const grid = row.querySelector('.goal-photo-grid'); if (!grid) return;
       grid.replaceChildren();
@@ -304,7 +608,7 @@
         btn.addEventListener('click', () => {
           const target = row.querySelector(`[name=${pickerField}]`);
           if (target) target.value = player.name;
-          refreshRowSummary(row); renderPickers(); status.textContent = '';
+          guardConfirmed = false; hideGuardWarnings(); refreshRowSummary(row); renderPickers(); status.textContent = '';
         });
         grid.append(btn);
       }
@@ -313,7 +617,7 @@
       clearBtn.addEventListener('click', () => {
         const target = row.querySelector(`[name=${pickerField}]`);
         if (target) target.value = '';
-        refreshRowSummary(row); renderPickers();
+        guardConfirmed = false; hideGuardWarnings(); refreshRowSummary(row); renderPickers();
       });
       grid.append(clearBtn);
     });
@@ -582,14 +886,15 @@
     dateInput.value = todayISO();
     presentIds = []; absentIds = []; presenceTouched = false;
     lineup = {}; minutesPlayed = {}; matchEvents = [];
-    loadRows(home, []); updateScore('home', homeScore, home, team); updateOpponent(); renderAttendance(); renderMatchExtras(); setPickerField('scorer'); clearClock(); error.textContent = '';
+    loadRows(home, []); updateScore('home', homeScore, home, team); updateOpponent(); renderAttendance(); renderMatchExtras(); setPickerField('scorer'); clearClock(); guardConfirmed = false; hideGuardWarnings(); error.textContent = '';
   };
   cancel.addEventListener('click', () => { clear(); status.textContent = ''; opponent.focus(); });
   const edit = (m) => {
     clear(); status.textContent = ''; editing = m.id; opponent.value = m.opponent;
     dateInput.value = m.date || todayISO();
+    buildRoster();
     homeScore.value = m.homeGoals.length; awayScore.value = m.awayGoals.length;
-    const list = profiles();
+    const list = matchRoster();
     absentIds = cleanIds(m.absentIds);
     presentIds = (m.presentIds && m.presentIds.length) ? cleanIds(m.presentIds) : list.filter(p => !absentIds.includes(p.id)).map(p => p.id);
     presenceTouched = true;
@@ -604,11 +909,11 @@
     homeGoals: collect(home, goalCount(homeScore)),
     awayGoals: Array.from({ length: goalCount(awayScore) }, () => ({ scorer: '', assist: '' })),
     presentIds: effectivePresentIds(),
-    absentIds: profiles().filter(p => absentIds.includes(p.id)).map(p => p.id),
+    absentIds: matchRoster().filter(p => absentIds.includes(p.id)).map(p => p.id),
     events: cleanEvents(matchEvents), minutes: cleanMinutesRecord(minutesPlayed), lineup: cleanStringRecord(lineup)
   });
   function matchSheetImage(match) {
-    const byId = new Map(profiles().map(p => [p.id, p.name]));
+    const byId = nameByIdAll();
     const presentNames = (match.presentIds || []).map(id => byId.get(id)).filter(Boolean);
     const absentNames = (match.absentIds || []).map(id => byId.get(id)).filter(Boolean);
     const canvas = document.createElement('canvas');
@@ -765,7 +1070,10 @@
         attendance: readAttendance().map(cleanAttendance),
         schedule: readSyncList(scheduleKey, cleanSchedule),
         favorites: readSyncList(favoritesKey, cleanFavorite),
-        challenges: readSyncList(challengesKey, cleanChallenge)
+        challenges: readSyncList(challengesKey, cleanChallenge),
+        guests: readSyncList(guestsKey, cleanGuest),
+        objectives: readSyncList(objectivesKey, cleanObjective),
+        equipment: cleanEquipmentObj(readEquipmentRaw()) || undefined
       };
       const text = JSON.stringify(payload, null, 2);
       el('sync-text').value = text;
@@ -791,6 +1099,8 @@
       let playerCount = 0;
       if (Array.isArray(parsed.players) && window.SoccerPlayers?.importProfiles) playerCount = window.SoccerPlayers.importProfiles(parsed.players);
       const existing = read();
+      const syncMatchesBefore = existing.map(cleanMatch);
+      const syncAttendanceBefore = readAttendance().map(cleanAttendance);
       const incoming = new Map(cleanMatches.map(m => [m.id, m]));
       const existingIds = new Set(existing.map(m => m.id));
       const merged = [...cleanMatches.filter(m => !existingIds.has(m.id)), ...existing.map(m => incoming.get(m.id) || m)];
@@ -801,20 +1111,27 @@
       const cleanSched = cleanSyncList(parsed.schedule, cleanSchedule);
       const cleanFavs = cleanSyncList(parsed.favorites, cleanFavorite);
       const cleanChals = cleanSyncList(parsed.challenges, cleanChallenge);
+      const cleanGuestsIn = cleanSyncList(parsed.guests, cleanGuest);
+      const cleanObjectivesIn = cleanSyncList(parsed.objectives, cleanObjective);
+      const cleanEquipmentIn = cleanEquipmentObj(parsed.equipment);
       const mergeById = (incoming, key, cleaner, limit) => [...incoming, ...readSyncList(key, cleaner).filter(x => !incoming.some(y => y.id === x.id))].slice(0, limit);
       let extrasCount = 0;
       if (Array.isArray(parsed.schedule)) { localStorage.setItem(scheduleKey, JSON.stringify(mergeById(cleanSched, scheduleKey, cleanSchedule, 200))); extrasCount += cleanSched.length; }
       if (Array.isArray(parsed.favorites)) { localStorage.setItem(favoritesKey, JSON.stringify(mergeById(cleanFavs, favoritesKey, cleanFavorite, 100))); extrasCount += cleanFavs.length; }
       if (Array.isArray(parsed.challenges)) { localStorage.setItem(challengesKey, JSON.stringify(mergeById(cleanChals, challengesKey, cleanChallenge, 300))); extrasCount += cleanChals.length; }
+      if (Array.isArray(parsed.guests)) { localStorage.setItem(guestsKey, JSON.stringify(mergeById(cleanGuestsIn, guestsKey, cleanGuest, 100))); extrasCount += cleanGuestsIn.length; }
+      if (Array.isArray(parsed.objectives)) { localStorage.setItem(objectivesKey, JSON.stringify(mergeById(cleanObjectivesIn, objectivesKey, cleanObjective, 200))); extrasCount += cleanObjectivesIn.length; }
+      if (cleanEquipmentIn) { localStorage.setItem(equipmentKey, JSON.stringify(cleanEquipmentIn)); extrasCount += 1; }
+      try { pushUndoEntry({ kind: 'sync', matchesBefore: syncMatchesBefore, attendanceBefore: syncAttendanceBefore, label: 'Synchronisation importée' }); } catch {}
       buildRoster(); renderAttendance(); renderMatchExtras(); renderPickers(); refreshAllSummaries();
       renderHistory(merged); renderLeaderboard();
-      syncStatus.textContent = `Import terminé : ${playerCount} joueur(s), ${cleanMatches.length} match(s), ${cleanAtt.length} présence(s), ${extrasCount} plan/favori/défi.`;
+      syncStatus.textContent = `Import terminé : ${playerCount} joueur(s), ${cleanMatches.length} match(s), ${cleanAtt.length} présence(s), ${extrasCount} plan/favori/défi/invité/objectif/matériel.`;
     } catch { syncStatus.textContent = 'Import impossible : colle un JSON soccer-hsc-sync-v1 valide.'; }
   });
   // ---------- History & save ----------
   const renderHistory = (matches) => {
     const list = el('matches'); list.replaceChildren(); el('history').hidden = matches.length === 0;
-    const byId = new Map(profiles().map(p => [p.id, p.name]));
+    const byId = nameByIdAll();
     for (const rawM of matches) { const m = cleanMatch(rawM);
       const details = element('details');
       const dateText = m.date ? ` · ${fmtDate(m.date)}` : '';
@@ -839,7 +1156,7 @@
       const sheetBtn = element('button', 'Image à partager'); sheetBtn.type = 'button'; sheetBtn.addEventListener('click', () => matchSheetImage(m));
       actions.append(button, sheetBtn);
       const presentSet = new Set(cleanIds(m.presentIds));
-      for (const pl of profiles().filter(x => presentSet.has(x.id))) { const pb = element('button', `Résumé · ${pl.name}`); pb.type = 'button'; pb.addEventListener('click', () => parentSummaryImage(m, pl)); actions.append(pb); }
+      for (const pid of presentSet) { const plName = byId.get(pid); if (!plName) continue; const pb = element('button', `Résumé · ${plName}`); pb.type = 'button'; pb.addEventListener('click', () => parentSummaryImage(m, { id: pid, name: plName })); actions.append(pb); }
       details.append(actions); list.append(details);
     }
   };
@@ -856,11 +1173,17 @@
       const awayGoals = Array.from({ length: goalCount(awayScore) }, (_, i) => oldAwayGoals[i] ?? { scorer: '', assist: '' });
       const date = /^\d{4}-\d{2}-\d{2}$/.test(dateInput.value) ? dateInput.value : todayISO();
       const present = effectivePresentIds();
-      const absent = profiles().filter(p => absentIds.includes(p.id)).map(p => p.id);
+      const absent = matchRoster().filter(p => absentIds.includes(p.id)).map(p => p.id);
       const m = cleanMatch({ id: editing || crypto.randomUUID(), opponent: name, date, homeGoals: collect(home, goalCount(homeScore)), awayGoals, presentIds: present, absentIds: absent, events: matchEvents, minutes: minutesPlayed, lineup });
+      const guardWarns = guardWarnings(m);
+      if (guardWarns.length && !guardConfirmed) { guardConfirmed = true; showGuardWarnings(guardWarns); status.textContent = 'Vérifie les garde-fous ci-dessous, puis appuie encore sur Enregistrer pour confirmer.'; return; }
+      const oldMatch = idx === -1 ? null : cleanMatch(matches[idx]);
+      let oldAtt = null;
+      try { const foundAtt = readAttendance().find(a => a.id === `match-${m.id}`); if (foundAtt) oldAtt = cleanStoredAtt(foundAtt); } catch {}
       if (idx === -1) matches.unshift(m); else matches[idx] = m;
       localStorage.setItem(storageKey, JSON.stringify(matches));
       writeAttendanceEntry({ id: `match-${m.id}`, date, kind: 'match', presentIds: present, absentIds: absent, label: `c. ${name}` });
+      try { pushUndoEntry({ kind: 'match', matchId: m.id, previousMatch: oldMatch, attendanceId: `match-${m.id}`, previousAttendance: oldAtt, label: wasEditing ? `Match modifié c. ${name}` : `Match enregistré c. ${name}` }); } catch {}
     } catch { error.textContent = 'Impossible d’enregistrer dans ce navigateur. Vérifie ses réglages de stockage et réessaie.'; return; }
     renderHistory(matches); renderLeaderboard(); clear(); status.textContent = wasEditing ? 'Match mis à jour.' : 'Match enregistré.';
   });
