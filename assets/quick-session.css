@@ -16,3 +16,5 @@ body:not(.catview-entrainement) .quick-session{display:none}
 .quick-session :is(summary,button,select):focus-visible{outline:3px solid #db9d20;outline-offset:2px}
 
 .quick-session .quick-alt{width:100%;min-height:44px;margin:0 0 8px}
+
+.quick-cycle{display:grid;gap:8px;margin:12px 0;padding:12px;border:1px solid currentColor;border-radius:12px;overflow-wrap:anywhere}.quick-cycle progress{width:100%;accent-color:#16814b}.quick-cycle summary,.quick-cycle button,.quick-session input{min-height:44px}.quick-cycle summary{align-content:center;cursor:pointer}.quick-session input{box-sizing:border-box;width:100%;padding:8px;font:inherit;border:1px solid currentColor;border-radius:10px;background:inherit;color:inherit}

@@ -506,7 +506,7 @@ function drillNotes(id) {
 function quickPhaseMinutes(id, minutes, warmMin, drillMin, count) {
     return id === coolId && count === 4 && minutes > warmMin + 3 * drillMin ? minutes - warmMin - 3 * drillMin : drillMin;
 }
-function buildQuickPlan(drills, age, players, minutes, theme = 'general', alternate = false) {
+function buildQuickPlan(drills, age, players, minutes, theme = 'general', alternate = false, week = 0) {
     const [warmMin, drillMin] = quickTimes[minutes];
     const format = players === 1 ? 'coach1' : players === 2 ? 'coach2' : 'duo';
     const pool = drills.filter((d)=>age >= d.minAge && d.modes.includes(format));
@@ -523,7 +523,7 @@ function buildQuickPlan(drills, age, players, minutes, theme = 'general', altern
             const n = drillNotes(d.id);
             return n?.theme === target && n.phase === phase;
         }));
-    const pick = bySlot.map((items, phase)=>items[phase === 0 && items.length > 1 && age >= 12 !== alternate ? 1 : 0]);
+    const pick = bySlot.map((items, phase)=>items[phase === 0 && items.length > 1 && (week > 0 ? (week + Number(alternate)) % 2 === 0 : (age >= 12) !== alternate) ? 1 : 0]);
     const cool = pool.find((d)=>d.id === coolId);
     if (!cool || pick.some((d)=>!d)) return null;
     return {

@@ -228,8 +228,8 @@ async function handleAction52(act,btnEl){
     case 'closed-copy':{const msg='Bonjour, la séance est déplacée / le terrain est fermé ('+ui.closedReason+')'+(ui.closedDetail?' — '+ui.closedDetail:'')+'. On vous confirme le nouveau lieu ou la reprise dès que possible. Merci de votre compréhension !';const ok=await copyText(msg);notice(ok?'Message copié.':'Copie impossible : sélectionne le texte.');break}
     case 'stand-save':{if(ui.standTeam.trim()){saveLot52({standings:[...(lot52.standings||[]),{id:uid(),team:ui.standTeam.trim(),played:Number(ui.stand.played)||0,won:Number(ui.stand.won)||0,drawn:Number(ui.stand.drawn)||0,lost:Number(ui.stand.lost)||0,gf:Number(ui.stand.gf)||0,ga:Number(ui.stand.ga)||0}]});ui.standTeam='';ui.stand={played:'',won:'',drawn:'',lost:'',gf:'',ga:''};renderAll()}break}
     case 'stand-remove':{saveLot52({standings:(lot52.standings||[]).filter(r=>r.id!==btnEl.dataset.l52Id)});renderAll();break}
-    case 'team-create':{if(ui.teamName.trim()){const t={id:uid(),name:ui.teamName.trim(),playerIds:[]};saveLot52({teams:[...(lot52.teams||[]),t]});ui.editTeamId=t.id;ui.teamName='';renderAll()}break}
-    case 'team-activate':{saveLot52({activeTeamId:btnEl.dataset.l52Id});renderAll();break}
+    case 'team-create':{if(ui.teamName.trim()){const t={id:uid(),name:ui.teamName.trim(),playerIds:[]};saveLot52({teams:[...(lot52.teams||[]),t]});ui.editTeamId=t.id;ui.teamName='';renderAll();window.dispatchEvent(new Event('soccer-training-teams-changed'))}break}
+    case 'team-activate':{saveLot52({activeTeamId:btnEl.dataset.l52Id});renderAll();window.dispatchEvent(new Event('soccer-training-teams-changed'));break}
     case 'team-edit':{ui.editTeamId=btnEl.dataset.l52Id;renderAll();break}
     case 'archive-toggle':{const p=list.find(x=>x.id===btnEl.dataset.l52Id);if(p){updatePlayer(p.id,{archived:!p.archived});notice(p.archived?(p.name+' restauré dans l’effectif.'):(p.name+' archivé pour la nouvelle saison, historique conservé.'))}break}
     case 'merge-arm':{ui.mergeArm=true;renderAll();break}
@@ -263,7 +263,7 @@ function handleField52(el){
     case 'field-name':ui.fieldName=v;break;case 'dressing':ui.dressing=v;break;case 'parking':ui.parking=v;break;case 'water':ui.water=v;break;case 'arrival':ui.arrival=v;break;
     case 'closed-reason':ui.closedReason=v;renderAll();break;case 'closed-detail':ui.closedDetail=v;renderAll();break;
     case 'stand-team':ui.standTeam=v;break;
-    case 'team-name':ui.teamName=v;break;
+    case 'team-name':{ui.teamName=v;const button=el.closest('section')?.querySelector('[data-l52="team-create"]');if(button)button.disabled=!v.trim();break}
     case 'merge-from':ui.mergeFrom=v;ui.mergeArm=false;renderAll();break;case 'merge-to':ui.mergeTo=v;ui.mergeArm=false;renderAll();break;
     case 'aid-items':ui.aidItems=v;break;case 'aid-expiry':ui.aidExpiry=v;break;
     case 'shade-noshelter':{saveLot52({shade:{lastShadeAt:(lot52.shade&&lot52.shade.lastShadeAt)||Date.now(),noShelter:!!v}});renderAll();break}
@@ -306,5 +306,5 @@ setInterval(()=>{const st=document.querySelector('[data-l52-storm-status]');if(s
   const sh=document.querySelector('[data-l52-shade-status]');if(sh&&lot52.shade){sh.textContent='Dernière pause à l’ombre il y a '+Math.max(0,Math.floor((Date.now()-Number(lot52.shade.lastShadeAt||Date.now()))/60000))+' min.'}},1000);
 syncVisibility52();renderAll();
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{syncVisibility52();renderAll()});else{syncVisibility52();renderAll()}
-window.SoccerLot52={render:renderAll,state:()=>lot52,getState:()=>lot52};
+window.SoccerLot52={render:renderAll,state:()=>lot52,getState:()=>lot52,patchTraining:patch=>{lot52=loadLot52();saveLot52(patch);renderAll();}};
 })();
