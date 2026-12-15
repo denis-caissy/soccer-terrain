@@ -14,3 +14,5 @@ body:not(.catview-entrainement) .quick-session{display:none}
 .quick-plan ol{padding:0;margin:8px 0 14px;list-style:none}.quick-plan li{padding:6px 0;border-bottom:1px solid var(--line,#8e777e);overflow-wrap:anywhere}
 .quick-session .quick-start{width:100%;min-height:48px;background:#155c42;color:#fff;border-color:#155c42}.quick-start:disabled{opacity:.6}
 .quick-session :is(summary,button,select):focus-visible{outline:3px solid #db9d20;outline-offset:2px}
+
+.quick-session .quick-alt{width:100%;min-height:44px;margin:0 0 8px}
